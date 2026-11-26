@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>AzurPromiliaJP2TC</AssemblyName>
+    <RootNamespace>AzurPromiliaJP2TC</RootNamespace>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
+    <InformationalVersion>v1.1</InformationalVersion>
+    <Product>《藍色星原：旅謠》日服繁體中文化工具</Product>
+    <Description>將《藍色星原：旅謠》日服遊戲內文本與字型替換為港台服繁體中文的工具</Description>
+    <NoWarn>$(NoWarn);SYSLIB0011</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\mmap_keys.bin" />
+  </ItemGroup>
+
+</Project>

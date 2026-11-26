@@ -1,0 +1,16 @@
+# Build outputs
+bin/
+obj/
+publish/
+*.user
+*.suo
+.vs/
+
+# Runtime & user-local files (never commit game assets, backups, or personal paths)
+LanguagePack/
+Backup/
+logs/
+config.json
+*.zip
+*.log
+*.tmp
