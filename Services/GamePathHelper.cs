@@ -24,13 +24,14 @@ public static class GamePathHelper
                 return raw.StartsWith('v') ? raw : "v" + raw;
             }
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            return v != null ? $"v{v.Major}.{v.Minor}" : "v1.1";
+            return v != null ? $"v{v.Major}.{v.Minor}" : "v1.2";
         }
     }
 
     public static string WorkDir => AppContext.BaseDirectory.TrimEnd('\\', '/');
     public static string LanguagePackDir => Path.Combine(WorkDir, "LanguagePack");
     public static string BackupDir => Path.Combine(WorkDir, "Backup");
+    public static string NoFogBackupDir => Path.Combine(WorkDir, "Backup_NoFog");
     public static string ConfigPath => Path.Combine(WorkDir, "config.json");
     public static string LogsDir => Path.Combine(WorkDir, "logs");
 

@@ -238,6 +238,289 @@ public static class Lz4Codec
         return dst[..op];
     }
 
+    /// <summary>
+    /// LZ4 精確反向動態規劃最優壓縮模式（Backward-DP Optimal Parser）。
+    /// 專為小型高壓縮比 UnityFS 封包（如攝影機 Prefab）設計，可確保修改後完美回裝原始槽位。
+    /// </summary>
+    public static byte[] CompressBlockOptimal(ReadOnlySpan<byte> src)
+    {
+        int n = src.Length;
+        if (n == 0) return Array.Empty<byte>();
+        if (n < MFLimit)
+        {
+            byte[] small = new byte[n + 2];
+            int sop = WriteLastLiterals(src, 0, n, small, 0);
+            return small[..sop];
+        }
+
+        const int OptHashBits = 16;
+        const int OptHashSize = 1 << OptHashBits;
+        const int OptMaxChain4 = 1024;
+        const int OptMaxChain8 = 2048;
+        const int OptMaxChain16 = 2048;
+
+        int[] head4 = new int[OptHashSize];
+        int[] head8 = new int[OptHashSize];
+        int[] head16 = new int[OptHashSize];
+        Array.Fill(head4, -1);
+        Array.Fill(head8, -1);
+        Array.Fill(head16, -1);
+        int[] prev4 = new int[n];
+        int[] prev8 = new int[n];
+        int[] prev16 = new int[n];
+        Array.Fill(prev4, -1);
+        Array.Fill(prev8, -1);
+        Array.Fill(prev16, -1);
+
+        static int Hash4Opt(ReadOnlySpan<byte> s, int pos) =>
+            (int)((BinaryPrimitives.ReadUInt32LittleEndian(s.Slice(pos, 4)) * 2654435761u) >> (32 - OptHashBits));
+
+        static int Hash8Opt(ReadOnlySpan<byte> s, int pos) =>
+            (int)(((BinaryPrimitives.ReadUInt64LittleEndian(s.Slice(pos, 8)) * 11400714819323198485UL) >> (64 - OptHashBits)));
+
+        static int Hash16Opt(ReadOnlySpan<byte> s, int pos)
+        {
+            ulong lo = BinaryPrimitives.ReadUInt64LittleEndian(s.Slice(pos, 8));
+            ulong hi = BinaryPrimitives.ReadUInt64LittleEndian(s.Slice(pos + 8, 8));
+            return (int)((((lo * 11400714819323198485UL) ^ (hi * 14029467366897019727UL)) >> (64 - OptHashBits)));
+        }
+
+        static int MeasureMatch(ReadOnlySpan<byte> s, int a, int b, int maxL)
+        {
+            int l = 0;
+            while (l + 8 <= maxL &&
+                   BinaryPrimitives.ReadUInt64LittleEndian(s.Slice(a + l, 8)) ==
+                   BinaryPrimitives.ReadUInt64LittleEndian(s.Slice(b + l, 8)))
+            {
+                l += 8;
+            }
+            while (l < maxL && s[a + l] == s[b + l]) l++;
+            return l;
+        }
+
+        int matchLimit = n - LastLiterals;
+        int mflimit = n - MFLimit;
+
+        int[] bestLen = new int[n];
+        int[] bestOff = new int[n];
+
+        for (int i = 0; i <= mflimit; i++)
+        {
+            int minPos = Math.Max(0, i - MaxDistance);
+            int maxL = matchLimit - i;
+            int bLen = 0, bPos = -1;
+
+            int h4 = Hash4Opt(src, i);
+            int cur4 = head4[h4];
+            prev4[i] = cur4;
+            head4[h4] = i;
+
+            int cur8 = -1;
+            if (i + 8 <= matchLimit)
+            {
+                int h8 = Hash8Opt(src, i);
+                cur8 = head8[h8];
+                prev8[i] = cur8;
+                head8[h8] = i;
+            }
+
+            int cur16 = -1;
+            if (i + 16 <= matchLimit)
+            {
+                int h16 = Hash16Opt(src, i);
+                cur16 = head16[h16];
+                prev16[i] = cur16;
+                head16[h16] = i;
+            }
+
+            // 1. Check 16-byte hash chain first (immediately catches long matches across 0x00000000 / 0x3F800000)
+            if (cur16 >= minPos)
+            {
+                ulong tLo = BinaryPrimitives.ReadUInt64LittleEndian(src.Slice(i, 8));
+                ulong tHi = BinaryPrimitives.ReadUInt64LittleEndian(src.Slice(i + 8, 8));
+                int steps = 0;
+                int cur = cur16;
+                while (cur >= minPos && steps < OptMaxChain16 && bLen < maxL)
+                {
+                    if (BinaryPrimitives.ReadUInt64LittleEndian(src.Slice(cur, 8)) == tLo &&
+                        BinaryPrimitives.ReadUInt64LittleEndian(src.Slice(cur + 8, 8)) == tHi)
+                    {
+                        int l = 16 + MeasureMatch(src, cur + 16, i + 16, maxL - 16);
+                        if (l > bLen) { bLen = l; bPos = cur; }
+                    }
+                    cur = prev16[cur];
+                    steps++;
+                }
+            }
+
+            // 2. Check 8-byte hash chain
+            if (cur8 >= minPos && bLen < maxL)
+            {
+                ulong t8 = BinaryPrimitives.ReadUInt64LittleEndian(src.Slice(i, 8));
+                int steps = 0;
+                int cur = cur8;
+                while (cur >= minPos && steps < OptMaxChain8 && bLen < maxL)
+                {
+                    if (BinaryPrimitives.ReadUInt64LittleEndian(src.Slice(cur, 8)) == t8)
+                    {
+                        int l = 8 + MeasureMatch(src, cur + 8, i + 8, maxL - 8);
+                        if (l > bLen) { bLen = l; bPos = cur; }
+                    }
+                    cur = prev8[cur];
+                    steps++;
+                }
+            }
+
+            // 3. Check 4-byte hash chain (for short 4..7 byte matches and nearby matches)
+            if (cur4 >= minPos && bLen < maxL)
+            {
+                uint t4 = BinaryPrimitives.ReadUInt32LittleEndian(src.Slice(i, 4));
+                int steps = 0;
+                int cur = cur4;
+                while (cur >= minPos && steps < OptMaxChain4 && bLen < maxL)
+                {
+                    if (BinaryPrimitives.ReadUInt32LittleEndian(src.Slice(cur, 4)) == t4)
+                    {
+                        int l = MinMatch + MeasureMatch(src, cur + MinMatch, i + MinMatch, maxL - MinMatch);
+                        if (l > bLen) { bLen = l; bPos = cur; }
+                    }
+                    cur = prev4[cur];
+                    steps++;
+                }
+            }
+
+            if (bLen >= MinMatch)
+            {
+                bestLen[i] = bLen;
+                bestOff[i] = i - bPos;
+            }
+        }
+
+        static int ExtraBytes(int v) => v < 15 ? 0 : 1 + (v - 15) / 255;
+
+        const int Inf = int.MaxValue / 4;
+        int[] costSeq = new int[n + 1];
+        int[] costMatch = new int[n + 1];
+        int[] pickML = new int[n + 1];
+        int[] pickLit = new int[n + 1];
+        Array.Fill(costMatch, Inf);
+        costSeq[n] = 0;
+
+        int globalBestM = -1;
+        int globalBestVal = Inf;
+
+        for (int i = n - 1; i >= 0; i--)
+        {
+            int bl = bestLen[i];
+            if (bl >= MinMatch)
+            {
+                int bmCost = Inf;
+                int bmLen = 0;
+                int denseLimit = Math.Min(bl, 274);
+                for (int ml = MinMatch; ml <= denseLimit; ml++)
+                {
+                    int c = 2 + ExtraBytes(ml - MinMatch) + costSeq[i + ml];
+                    if (c < bmCost)
+                    {
+                        bmCost = c;
+                        bmLen = ml;
+                    }
+                }
+                if (bl > denseLimit)
+                {
+                    int tailStart = Math.Max(denseLimit + 1, bl - 16);
+                    for (int ml = tailStart; ml <= bl; ml++)
+                    {
+                        int c = 2 + ExtraBytes(ml - MinMatch) + costSeq[i + ml];
+                        if (c < bmCost)
+                        {
+                            bmCost = c;
+                            bmLen = ml;
+                        }
+                    }
+                }
+                costMatch[i] = bmCost;
+                pickML[i] = bmLen;
+                int val = bmCost + i;
+                if (val < globalBestVal)
+                {
+                    globalBestVal = val;
+                    globalBestM = i;
+                }
+            }
+
+            int rem = n - i;
+            int bestC = 1 + ExtraBytes(rem) + rem;
+            int bestL = rem;
+
+            int mMax = Math.Min(mflimit, i + 270);
+            for (int m = i; m <= mMax; m++)
+            {
+                int cm = costMatch[m];
+                if (cm >= Inf / 2) continue;
+                int lit = m - i;
+                int c = 1 + ExtraBytes(lit) + lit + cm;
+                if (c < bestC)
+                {
+                    bestC = c;
+                    bestL = lit;
+                }
+            }
+
+            if (globalBestM > mMax)
+            {
+                int lit = globalBestM - i;
+                int c = 1 + ExtraBytes(lit) + lit + costMatch[globalBestM];
+                if (c < bestC)
+                {
+                    bestC = c;
+                    bestL = lit;
+                }
+            }
+
+            costSeq[i] = bestC;
+            pickLit[i] = bestL;
+        }
+
+        byte[] dst = new byte[costSeq[0] + 16];
+        int pos = 0, op = 0;
+        while (pos < n)
+        {
+            int lit = pickLit[pos];
+            bool isLast = (pos + lit == n);
+            int ml = isLast ? 0 : pickML[pos + lit];
+            int mc = ml > 0 ? ml - MinMatch : 0;
+
+            dst[op++] = (byte)((Math.Min(lit, 15) << 4) | Math.Min(mc, 15));
+            if (lit >= 15)
+            {
+                int r = lit - 15;
+                while (r >= 255) { dst[op++] = 255; r -= 255; }
+                dst[op++] = (byte)r;
+            }
+
+            src.Slice(pos, lit).CopyTo(dst.AsSpan(op));
+            op += lit;
+            pos += lit;
+
+            if (!isLast)
+            {
+                int off = bestOff[pos];
+                dst[op++] = (byte)(off & 0xFF);
+                dst[op++] = (byte)(off >> 8);
+                if (mc >= 15)
+                {
+                    int r = mc - 15;
+                    while (r >= 255) { dst[op++] = 255; r -= 255; }
+                    dst[op++] = (byte)r;
+                }
+                pos += ml;
+            }
+        }
+
+        return dst[..op];
+    }
+
     private static int WriteLastLiterals(ReadOnlySpan<byte> src, int anchor, int litLen, byte[] dst, int op)
     {
         dst[op++] = (byte)(Math.Min(litLen, 15) << 4);

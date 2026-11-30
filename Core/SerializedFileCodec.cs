@@ -482,4 +482,299 @@ public sealed class SerializedFileDoc
             return "\"" + s.Replace("\"", "\"\"") + "\"";
         return s;
     }
+
+    // ==================== Camera Anti-Blur (NoFog) TypeTree Patcher ====================
+
+    private static readonly HashSet<string> NoFogZeroFloatFields = new(StringComparer.Ordinal)
+    {
+        "void_distance", "hide_distance", "void_npc_distance", "void_npc_radius", "voidNpcRadius"
+    };
+
+    private static readonly HashSet<string> NoFogZeroIntFields = new(StringComparer.Ordinal)
+    {
+        "void_coefficient"
+    };
+
+    private static readonly HashSet<string> NoFogMinus360FloatFields = new(StringComparer.Ordinal)
+    {
+        "void_start_angle", "void_npc_angle", "void_start_angle_mount"
+    };
+
+    private static readonly HashSet<string> NoFogMinus361FloatFields = new(StringComparer.Ordinal)
+    {
+        "void_max_angle", "void_max_angle_mount"
+    };
+
+    private readonly record struct TypeTreeNode(byte Level, byte TypeFlags, string Type, string Name, int ByteSize, uint MetaFlag);
+
+    private static string ResolveUnityCommonString(uint offset) => offset switch
+    {
+        49 => "Array",
+        55 => "Base",
+        60 => "BitField",
+        76 => "bool",
+        81 => "char",
+        138 => "double",
+        161 => "float",
+        222 => "int",
+        263 => "MonoBehaviour",
+        349 => "m_Enabled",
+        366 => "m_FileID",
+        374 => "m_GameObject",
+        427 => "m_Name",
+        490 => "m_Script",
+        564 => "PPtr<GameObject>",
+        616 => "PPtr<MonoScript>",
+        772 => "SInt16",
+        779 => "SInt32",
+        786 => "SInt64",
+        793 => "SInt8",
+        814 => "m_PathID",
+        840 => "string",
+        897 => "UInt16",
+        904 => "UInt32",
+        911 => "UInt64",
+        928 => "UInt8",
+        934 => "UInt32",
+        952 => "unsigned int",
+        981 => "vector",
+        _ => ""
+    };
+
+    /// <summary>
+    /// 依據 SerializedFile 內建的 TypeTree 動態定位並修改攝影機虛化 MonoBehaviour 欄位。
+    /// 若此檔案不含目標欄位或無須變更，回傳 null。
+    /// </summary>
+    public static byte[]? PatchCameraNoFog(byte[] cabBytes, out int patchedObjectCount) =>
+        PatchCameraNoFog(cabBytes, out patchedObjectCount, out _);
+
+    /// <summary>
+    /// 依據 SerializedFile 內建的 TypeTree 動態定位並修改攝影機虛化 MonoBehaviour 欄位，
+    /// 同時區分「本次修改的元件數」與「已處於去除虛化目標值的元件數」。
+    /// </summary>
+    public static byte[]? PatchCameraNoFog(byte[] cabBytes, out int patchedObjectCount, out int alreadyPatchedObjectCount)
+    {
+        patchedObjectCount = 0;
+        alreadyPatchedObjectCount = 0;
+        if (cabBytes.AsSpan().IndexOf("void_distance"u8) < 0)
+            return null;
+
+        var doc = Parse(cabBytes);
+
+        // Parse MonoBehaviour TypeTrees containing void_distance
+        int p = 48;
+        while (p < cabBytes.Length && cabBytes[p++] != 0) { } // unityVersion
+        p += 4; // targetPlatform
+        if (p >= cabBytes.Length || cabBytes[p++] == 0)
+            return null; // TypeTree disabled
+
+        int typeCount = BinaryPrimitives.ReadInt32LittleEndian(cabBytes.AsSpan(p, 4));
+        p += 4;
+        var typeTrees = new List<TypeTreeNode>?[typeCount];
+
+        for (int i = 0; i < typeCount; i++)
+        {
+            int cls = BinaryPrimitives.ReadInt32LittleEndian(cabBytes.AsSpan(p, 4));
+            p += 4;
+            p += 3; // isStripped + scriptTypeIndex
+            if (cls == 114) p += 16; // scriptID
+            p += 16; // oldTypeHash
+
+            int nodeCount = BinaryPrimitives.ReadInt32LittleEndian(cabBytes.AsSpan(p, 4));
+            p += 4;
+            int strBufLen = BinaryPrimitives.ReadInt32LittleEndian(cabBytes.AsSpan(p, 4));
+            p += 4;
+
+            int nodesStart = p;
+            int strStart = p + nodeCount * 32;
+            p = strStart + strBufLen;
+
+            int depCount = BinaryPrimitives.ReadInt32LittleEndian(cabBytes.AsSpan(p, 4));
+            p += 4 + depCount * 4;
+
+            if (cls == 114 && strBufLen > 0 &&
+                cabBytes.AsSpan(strStart, strBufLen).IndexOf("void_distance"u8) >= 0)
+            {
+                var nodes = new List<TypeTreeNode>(nodeCount);
+                for (int k = 0; k < nodeCount; k++)
+                {
+                    int no = nodesStart + k * 32;
+                    byte lv = cabBytes[no + 2];
+                    byte tf = cabBytes[no + 3];
+                    uint tOff = BinaryPrimitives.ReadUInt32LittleEndian(cabBytes.AsSpan(no + 4, 4));
+                    uint nOff = BinaryPrimitives.ReadUInt32LittleEndian(cabBytes.AsSpan(no + 8, 4));
+                    int bSz = BinaryPrimitives.ReadInt32LittleEndian(cabBytes.AsSpan(no + 12, 4));
+                    uint meta = BinaryPrimitives.ReadUInt32LittleEndian(cabBytes.AsSpan(no + 20, 4));
+
+                    string ReadTreeString(uint off)
+                    {
+                        if ((off & 0x80000000u) != 0)
+                            return ResolveUnityCommonString(off & 0x7FFFFFFFu);
+                        int s = strStart + (int)off;
+                        int e = s;
+                        int limit = strStart + strBufLen;
+                        while (e < limit && cabBytes[e] != 0) e++;
+                        return Encoding.ASCII.GetString(cabBytes, s, e - s);
+                    }
+
+                    nodes.Add(new TypeTreeNode(lv, tf, ReadTreeString(tOff), ReadTreeString(nOff), bSz, meta));
+                }
+                typeTrees[i] = nodes;
+            }
+        }
+
+        foreach (var obj in doc.Objects)
+        {
+            if (obj.ClassId != 114) continue;
+            var nodes = typeTrees[obj.TypeIndex];
+            if (nodes == null || nodes.Count <= 1) continue;
+
+            byte[] data = (byte[])obj.Data.Clone();
+            int op = 0;
+            int ni = 1;
+            bool hitTargetField = false;
+            while (ni < nodes.Count && op < data.Length)
+            {
+                if (!WalkAndPatchTypeTreeNode(nodes, ref ni, data, ref op, ref hitTargetField))
+                    break;
+            }
+
+            if (!data.AsSpan().SequenceEqual(obj.Data))
+            {
+                obj.Data = data;
+                patchedObjectCount++;
+            }
+            else if (hitTargetField)
+            {
+                alreadyPatchedObjectCount++;
+            }
+        }
+
+        return patchedObjectCount > 0 ? doc.Save() : null;
+    }
+
+    private static bool WalkAndPatchTypeTreeNode(List<TypeTreeNode> nodes, ref int ni, byte[] data, ref int op, ref bool hitTargetField)
+    {
+        var nd = nodes[ni];
+        int subtreeEnd = ni + 1;
+        while (subtreeEnd < nodes.Count && nodes[subtreeEnd].Level > nd.Level)
+            subtreeEnd++;
+
+        bool align = (nd.MetaFlag & 0x4000u) != 0;
+
+        if (nd.Type is "float")
+        {
+            if (op + 4 > data.Length) return false;
+            if (NoFogZeroFloatFields.Contains(nd.Name))
+            {
+                BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(op, 4), BitConverter.SingleToInt32Bits(0f));
+                hitTargetField = true;
+            }
+            else if (NoFogMinus360FloatFields.Contains(nd.Name))
+            {
+                BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(op, 4), BitConverter.SingleToInt32Bits(-360f));
+                hitTargetField = true;
+            }
+            else if (NoFogMinus361FloatFields.Contains(nd.Name))
+            {
+                BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(op, 4), BitConverter.SingleToInt32Bits(-361f));
+                hitTargetField = true;
+            }
+            op += 4;
+            ni = subtreeEnd;
+            return true;
+        }
+
+        if (nd.Type is "int" or "SInt32" or "UInt32" or "unsigned int")
+        {
+            if (op + 4 > data.Length) return false;
+            if (NoFogZeroIntFields.Contains(nd.Name))
+            {
+                BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(op, 4), 0);
+                hitTargetField = true;
+            }
+            op += 4;
+            ni = subtreeEnd;
+            return true;
+        }
+
+        if (nd.Type is "UInt8" or "SInt8" or "bool" or "char")
+        {
+            if (op + 1 > data.Length) return false;
+            op += 1;
+            if (align) op = (op + 3) & ~3;
+            ni = subtreeEnd;
+            return true;
+        }
+
+        if (nd.Type is "SInt16" or "UInt16" or "short" or "unsigned short")
+        {
+            if (op + 2 > data.Length) return false;
+            op += 2;
+            if (align) op = (op + 3) & ~3;
+            ni = subtreeEnd;
+            return true;
+        }
+
+        if (nd.Type is "SInt64" or "UInt64" or "double")
+        {
+            if (op + 8 > data.Length) return false;
+            op += 8;
+            if (align) op = (op + 3) & ~3;
+            ni = subtreeEnd;
+            return true;
+        }
+
+        if (nd.Type == "string")
+        {
+            if (op + 4 > data.Length) return false;
+            int sl = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(op, 4));
+            if (sl < 0 || op + 4 + ((sl + 3) & ~3) > data.Length) return false;
+            op += 4 + ((sl + 3) & ~3);
+            ni = subtreeEnd;
+            return true;
+        }
+
+        if (nd.ByteSize > 0)
+        {
+            if (op + nd.ByteSize > data.Length) return false;
+            op += nd.ByteSize;
+            if (align) op = (op + 3) & ~3;
+            ni = subtreeEnd;
+            return true;
+        }
+
+        if ((nd.Type == "Array" || (nd.TypeFlags & 1) != 0) && ni + 2 < subtreeEnd)
+        {
+            if (op + 4 > data.Length) return false;
+            int count = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(op, 4));
+            op += 4;
+            if (count < 0) return false;
+            int elemStart = ni + 2;
+            for (int c = 0; c < count; c++)
+            {
+                int ci = elemStart;
+                if (!WalkAndPatchTypeTreeNode(nodes, ref ci, data, ref op, ref hitTargetField))
+                    return false;
+            }
+            if (align) op = (op + 3) & ~3;
+            ni = subtreeEnd;
+            return true;
+        }
+
+        if (ni + 1 < subtreeEnd)
+        {
+            int child = ni + 1;
+            while (child < subtreeEnd)
+            {
+                if (!WalkAndPatchTypeTreeNode(nodes, ref child, data, ref op, ref hitTargetField))
+                    return false;
+            }
+            if (align) op = (op + 3) & ~3;
+            ni = subtreeEnd;
+            return true;
+        }
+
+        return false;
+    }
 }

@@ -14,8 +14,10 @@ public partial class MainWindow : Window
 {
     private readonly LanguagePackService _packService = new();
     private readonly JpPatchService _patchService;
+    private readonly JpNoFogService _noFogService = new();
     private LanguagePackMetadata? _localPack;
     private JpInstallInspection _jpStatus = new();
+    private JpNoFogInspection _noFogStatus = new();
     private bool _isBusy;
     private bool _suppressPathRefresh;
 
@@ -110,8 +112,12 @@ public partial class MainWindow : Window
     {
         string path = TxtJpPath.Text.Trim();
         SetBadge(BadgeJpStatus, TxtJpStatusBadge, "偵測中…", "Info");
-        var status = await Task.Run(() => _patchService.InspectJpInstallation(path));
+        SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "偵測中…", "Info");
+
+        var (status, noFogStatus) = await Task.Run(() =>
+            (_patchService.InspectJpInstallation(path), _noFogService.InspectJpNoFog(path)));
         _jpStatus = status;
+        _noFogStatus = noFogStatus;
 
         switch (status.State)
         {
@@ -142,6 +148,35 @@ public partial class MainWindow : Window
                 break;
         }
 
+        switch (noFogStatus.State)
+        {
+            case JpNoFogState.NotSelected:
+                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "尚未選擇日服資料夾", "Info");
+                TxtNoFogDetail.Text = noFogStatus.Summary;
+                break;
+            case JpNoFogState.InvalidFolder:
+                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "資料夾路徑無效", "Danger");
+                TxtNoFogDetail.Text = noFogStatus.Summary;
+                break;
+            case JpNoFogState.Original:
+                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "去除虛化：未啟用", "Info");
+                TxtNoFogDetail.Text = noFogStatus.Summary;
+                break;
+            case JpNoFogState.Applied:
+                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, $"去除虛化：已套用（{noFogStatus.PatchedFileCount} 檔）", "Success");
+                TxtNoFogDetail.Text = noFogStatus.Summary;
+                break;
+            case JpNoFogState.AppliedWithoutBackup:
+                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "去除虛化：已生效（無本機備份）", "Success");
+                TxtNoFogDetail.Text = noFogStatus.Summary;
+                break;
+            case JpNoFogState.GameUpdatedSinceBackup:
+            case JpNoFogState.IncompleteOrMixed:
+                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "去除虛化：狀態需注意", "Warning");
+                TxtNoFogDetail.Text = noFogStatus.Summary;
+                break;
+        }
+
         UpdateButtonStates();
     }
 
@@ -169,6 +204,10 @@ public partial class MainWindow : Window
         BtnApplyPatch.IsEnabled = idle && jpValid && _localPack != null;
         BtnRestoreJp.IsEnabled = idle && jpValid && _jpStatus.HasBackup;
         BtnVerifyJp.IsEnabled = idle && jpValid && _jpStatus.HasBackup;
+
+        bool noFogValid = _noFogStatus.State is not (JpNoFogState.NotSelected or JpNoFogState.InvalidFolder);
+        BtnApplyNoFog.IsEnabled = idle && noFogValid;
+        BtnRestoreNoFog.IsEnabled = idle && noFogValid && _noFogStatus.HasBackup;
     }
 
     private void SetBusy(bool busy, string? stageText = null)
@@ -428,6 +467,114 @@ public partial class MainWindow : Window
         {
             AppendLog($"[錯誤] 檢查失敗：{ex.Message}");
             MessageBox.Show(this, $"執行完整性檢查時發生錯誤：\n\n{ex.Message}", "檢查失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            SetBusy(false, "待命中");
+        }
+    }
+
+    private async void BtnApplyNoFog_Click(object sender, RoutedEventArgs e)
+    {
+        string jpPath = TxtJpPath.Text.Trim();
+        if (GamePathHelper.ResolveJpDataDir(jpPath) == null)
+        {
+            MessageBox.Show(this, "請先選擇有效的日服遊戲資料夾（AZUPRO_JP 或 AzurPromiliaJP_Data）。", "找不到日服資料夾", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        string msg = $"即將對以下日服遊戲資料夾套用「去除角色虛化（反虛化）」：\n{jpPath}\n\n" +
+                     "• 動態定位並移除一般鏡頭、戰鬥鏡頭與技能演出鏡頭的近距離虛化效果。\n" +
+                     "• 套用前會自動備份所有修改到的原版檔案至工作資料夾的 Backup_NoFog 目錄。\n" +
+                     "• 採用等長原 CRC32 配平技術，與繁體中文化補丁互不衝突。\n" +
+                     "• 請確認日服遊戲與啟動器皆已完全關閉。\n\n確定要開始套用嗎？";
+
+        if (MessageBox.Show(this, msg, "確認套用去除虛化", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        SaveConfig();
+        SetBusy(true, "正在執行日服去除角色虛化…");
+        AppendLog($"=== 開始套用日服去除角色虛化：{jpPath} ===");
+
+        try
+        {
+            var result = await _noFogService.ApplyNoFogAsync(jpPath, checkRunningProcess: true, progress: CreateProgressReporter());
+            ProgressBarMain.Value = 100;
+            RefreshJpStatusAsync();
+            SaveOperationLogToFile("apply_nofog");
+
+            if (result.AlreadyFullyApplied)
+            {
+                TxtStage.Text = "全部鏡頭封包均已處於去除虛化狀態！";
+                string backupNote = result.TotalBackupFileCount > 0
+                    ? $"已保留 {result.TotalBackupFileCount} 個未更動封包的原版備份於 Backup_NoFog。"
+                    : "目前無本機 Backup_NoFog 備份；若日後需恢復原版虛化，請透過日服啟動器執行「修復遊戲檔案」。";
+                MessageBox.Show(this,
+                    $"掃描完成！目前日服遊戲中全部 {result.AlreadyAppliedFileCount} 個鏡頭封包（{result.AlreadyAppliedSegmentCount} 個分段 / {result.AlreadyAppliedObjectCount} 個攝影機元件）均已處於去除虛化狀態，且 100% 通過 CRC32 校驗，無須重複修改！\n\n" +
+                    "（因工具採用原 CRC32 配平技術，遊戲增量更新會直接沿用未變動的鏡頭分段，去虛化效果仍持續生效。）\n\n" +
+                    backupNote,
+                    "已是去除虛化狀態", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                TxtStage.Text = "去除角色虛化套用完成！";
+                string alreadyLine = result.AlreadyAppliedSegmentCount > 0
+                    ? $"\n已維持去虛化：{result.AlreadyAppliedFileCount} 個封包（{result.AlreadyAppliedSegmentCount} 個分段）"
+                    : "";
+                MessageBox.Show(this,
+                    $"日服「去除角色虛化」已全部套用並通過完整性與 CRC32 校驗！\n\n" +
+                    $"本次修改封包：{result.NewlyPatchedFileCount} 個（{result.NewlyPatchedSegmentCount} 個分段 / {result.NewlyPatchedObjectCount} 個攝影機元件）" +
+                    alreadyLine +
+                    $"\n原版備份保護：{result.TotalBackupFileCount} 個檔案（Backup_NoFog）\n\n" +
+                    "提醒：日後遊戲大型更新前，建議先執行「還原虛化」。",
+                    "套用成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[錯誤] 套用去除虛化失敗：{ex.Message}");
+            SaveOperationLogToFile("apply_nofog_error");
+            RefreshJpStatusAsync();
+            MessageBox.Show(this, $"套用去除虛化時發生錯誤：\n\n{ex.Message}", "套用失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            SetBusy(false, "待命中");
+        }
+    }
+
+    private async void BtnRestoreNoFog_Click(object sender, RoutedEventArgs e)
+    {
+        string jpPath = TxtJpPath.Text.Trim();
+        if (GamePathHelper.ResolveJpDataDir(jpPath) == null)
+        {
+            MessageBox.Show(this, "請先選擇有效的日服遊戲資料夾。", "找不到日服資料夾", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        if (MessageBox.Show(this,
+                $"確定要還原以下日服遊戲資料夾的原版虛化效果嗎？\n{jpPath}\n\n還原前會先校驗 Backup_NoFog 備份檔的 SHA-256 完整性，還原完成後將清除 Backup_NoFog 目錄（不會影響繁體中文化補丁）。",
+                "確認還原虛化", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        SetBusy(true, "正在還原日服原版虛化效果…");
+        AppendLog($"=== 開始還原日服原版虛化效果：{jpPath} ===");
+
+        try
+        {
+            await _noFogService.RestoreNoFogAsync(jpPath, checkRunningProcess: true, progress: CreateProgressReporter());
+            ProgressBarMain.Value = 100;
+            TxtStage.Text = "已還原為日服原版虛化效果！";
+            RefreshJpStatusAsync();
+            SaveOperationLogToFile("restore_nofog");
+            MessageBox.Show(this, "日服鏡頭檔案已完整還原為原版並通過雜湊驗證！", "還原成功", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[錯誤] 還原虛化失敗：{ex.Message}");
+            SaveOperationLogToFile("restore_nofog_error");
+            RefreshJpStatusAsync();
+            MessageBox.Show(this, $"還原虛化時發生錯誤：\n\n{ex.Message}", "還原失敗", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {

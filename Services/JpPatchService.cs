@@ -194,9 +194,28 @@ public sealed class JpPatchService
             }
             else if (!sameVersion)
             {
-                // Game updated to a new version: archive or remove stale backup before taking fresh backup of new original files
+                // Game updated to a new version: first restore any untouched files that STILL hold our patched bytes
+                // back to their true original backup before replacing the backup folder, so original backups are never lost.
+                string oldBackupFilesRoot = Path.Combine(_backupDir, "files");
+                int restoredUntouched = 0;
+                foreach (var rec in existingBackup.Files)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    string lp = GamePathHelper.GetSafeChildPath(jpDataDir, rec.RelativePath);
+                    string bakPath = GamePathHelper.GetSafeChildPath(oldBackupFilesRoot, rec.RelativePath);
+                    if (!File.Exists(lp) || !File.Exists(bakPath) || string.IsNullOrEmpty(rec.PatchedSha256))
+                        continue;
+                    if (GamePathHelper.ComputeFileSha256(lp).Equals(rec.PatchedSha256, StringComparison.OrdinalIgnoreCase) &&
+                        GamePathHelper.ComputeFileSha256(bakPath).Equals(rec.OriginalSha256, StringComparison.OrdinalIgnoreCase))
+                    {
+                        AtomicReplaceFile(bakPath, lp, rec.OriginalSha256);
+                        restoredUntouched++;
+                    }
+                }
                 Report(6, "偵測到日服已更新版本，準備建立新版本的原版備份…",
-                    $"日服版本已由 {existingBackup.JpResourceVersion} 更新至 {jpResVer}，將清除舊版備份並重新備份目前原版檔案。");
+                    restoredUntouched > 0
+                        ? $"日服版本已由 {existingBackup.JpResourceVersion} 更新至 {jpResVer}，已先將 {restoredUntouched} 個未更動檔案從舊備份還原為真正原版，接著重新備份目前原版檔案。"
+                        : $"日服版本已由 {existingBackup.JpResourceVersion} 更新至 {jpResVer}，將清除舊版備份並重新備份目前原版檔案。");
                 SafeDeleteDirectory(_backupDir);
             }
             else

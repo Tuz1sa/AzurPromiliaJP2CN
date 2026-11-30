@@ -74,6 +74,59 @@ public sealed class JpInstallInspection
     public string Summary { get; set; } = "";
 }
 
+public sealed class NoFogBackupManifest
+{
+    public int FormatVersion { get; set; } = 1;
+    public string JpDataDir { get; set; } = "";
+    public string JpResourceVersion { get; set; } = "";
+    public string JpBuiltinVersion { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+    public bool CommitCompleted { get; set; }
+    public int PatchedSegmentCount { get; set; }
+    public int PatchedObjectCount { get; set; }
+    public List<BackupFileRecord> Files { get; set; } = new();
+}
+
+public enum JpNoFogState
+{
+    NotSelected,
+    InvalidFolder,
+    Original,
+    Applied,
+    AppliedWithoutBackup,
+    GameUpdatedSinceBackup,
+    IncompleteOrMixed
+}
+
+public sealed class JpNoFogInspection
+{
+    public JpNoFogState State { get; set; }
+    public string JpRootDir { get; set; } = "";
+    public string JpDataDir { get; set; } = "";
+    public string ResourceVersion { get; set; } = "";
+    public string BuiltinVersion { get; set; } = "";
+    public bool HasBackup { get; set; }
+    public string BackupJpVersion { get; set; } = "";
+    public DateTimeOffset? BackupTime { get; set; }
+    public int PatchedFileCount { get; set; }
+    public int PatchedSegmentCount { get; set; }
+    public int PatchedObjectCount { get; set; }
+    public string Summary { get; set; } = "";
+}
+
+public sealed class NoFogApplyResult
+{
+    public bool AlreadyFullyApplied { get; init; }
+    public int NewlyPatchedFileCount { get; init; }
+    public int NewlyPatchedSegmentCount { get; init; }
+    public int NewlyPatchedObjectCount { get; init; }
+    public int AlreadyAppliedFileCount { get; init; }
+    public int AlreadyAppliedSegmentCount { get; init; }
+    public int AlreadyAppliedObjectCount { get; init; }
+    public int PreservedBackupFileCount { get; init; }
+    public int TotalBackupFileCount { get; init; }
+}
+
 public sealed record OperationProgress(double Percent, string Stage, string? LogLine = null);
 
 public sealed class ExtractedTableData
