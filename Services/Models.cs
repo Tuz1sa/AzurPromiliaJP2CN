@@ -14,7 +14,7 @@ public sealed class AppConfig
 public sealed class LanguagePackMetadata
 {
     public int FormatVersion { get; set; } = 1;
-    public string SourceRegion { get; set; } = "TC";
+    public string SourceRegion { get; set; } = "CN";
     public string ResourceVersion { get; set; } = "";
     public string BuiltinVersion { get; set; } = "";
     public DateTimeOffset ExtractedAt { get; set; }
@@ -136,7 +136,7 @@ public sealed class ExtractedTableData
 }
 
 /// <summary>
-/// 精簡二進位 GZip 編解碼器：將港台服 357 張語言表與官方雜湊值壓縮保存為單一 ~2MB 檔案。
+/// 精簡二進位 GZip 編解碼器：將国服 357 張語言表與官方雜湊值壓縮保存為單一 ~2MB 檔案。
 /// </summary>
 public static class PortableTablePackIO
 {

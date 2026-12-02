@@ -279,10 +279,10 @@ public sealed class YooManifest
     private static string? FindHighestVersionManifestInDir(string dir, string packageName)
     {
         if (!Directory.Exists(dir)) return null;
-        var rx = new Regex($"^0release_{Regex.Escape(packageName)}_(\\d+)\\.bytes$", RegexOptions.IgnoreCase);
+        var rx = new Regex($"^(?:0release|00)_{Regex.Escape(packageName)}_(\\d+)\\.bytes$", RegexOptions.IgnoreCase);
         long bestVer = -1;
         string? bestPath = null;
-        foreach (string file in Directory.GetFiles(dir, $"0release_{packageName}_*.bytes"))
+        foreach (string file in Directory.EnumerateFiles(dir, $"*_{packageName}_*.bytes"))
         {
             var m = rx.Match(Path.GetFileName(file));
             if (m.Success && long.TryParse(m.Groups[1].Value, out long v) && v > bestVer)

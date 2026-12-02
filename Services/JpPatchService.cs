@@ -6,7 +6,7 @@ using AzurPromiliaJP2TC.Core;
 namespace AzurPromiliaJP2TC.Services;
 
 /// <summary>
-/// 功能 ②：在具備本機語言包的前提下，對日服遊戲資料夾進行備份、等長原 CRC32 繁體中文化、還原與完整性檢查。
+/// 功能 ②：在具备本机语言包的前提下，对日服游戏文件夹进行备份、等长原 CRC32 简体中文化、还原与完整性检查。
 /// </summary>
 public sealed class JpPatchService
 {
@@ -51,7 +51,7 @@ public sealed class JpPatchService
             return new JpInstallInspection
             {
                 State = JpPatchState.NotSelected,
-                Summary = "尚未選擇日服遊戲資料夾"
+                Summary = "尚未选择日服游戏文件夹"
             };
         }
 
@@ -61,7 +61,7 @@ public sealed class JpPatchService
             return new JpInstallInspection
             {
                 State = JpPatchState.InvalidFolder,
-                Summary = "所選路徑不是有效的日服遊戲資料夾（找不到 AzurPromiliaJP_Data 或必要資源）"
+                Summary = "所选路径不是有效的日服游戏文件夹（找不到 AzurPromiliaJP_Data 或必要资源）"
             };
         }
 
@@ -80,7 +80,7 @@ public sealed class JpPatchService
                 ResourceVersion = resVer,
                 BuiltinVersion = builtinVer,
                 HasBackup = false,
-                Summary = $"日文原版（資源版本 {resVer}，內建 {builtinVer}）｜尚無備份紀錄"
+                Summary = $"资源版本 {resVer}，内置 {builtinVer}｜本工具尚无备份记录"
             };
         }
 
@@ -105,23 +105,23 @@ public sealed class JpPatchService
             bool diffPack = localPack != null && !string.Equals(localPack.ResourceVersion, backup.AppliedPackVersion, StringComparison.OrdinalIgnoreCase);
             state = diffPack ? JpPatchState.PatchedDifferentPack : JpPatchState.Patched;
             summary = diffPack
-                ? $"已套用繁體中文補丁（使用語言包版本 {backup.AppliedPackVersion}，本機已有新版 {localPack!.ResourceVersion}）"
-                : $"已套用繁體中文補丁（語言包版本 {backup.AppliedPackVersion}，共保護 {backup.Files.Count} 個原版備份檔）";
+                ? $"已应用简体中文补丁（使用语言包版本 {backup.AppliedPackVersion}，本机已有新版 {localPack!.ResourceVersion}）"
+                : $"已应用简体中文补丁（语言包版本 {backup.AppliedPackVersion}，共保护 {backup.Files.Count} 个原版备份档）";
         }
         else if (matchOriginal == backup.Files.Count)
         {
             state = JpPatchState.Original;
-            summary = $"日文原版（資源版本 {resVer}）｜工作資料夾留有先前的原版備份";
+            summary = $"日文原版（资源版本 {resVer}）｜工作文件夹留有先前的原版备份";
         }
         else if (!string.Equals(resVer, backup.JpResourceVersion, StringComparison.OrdinalIgnoreCase))
         {
             state = JpPatchState.GameUpdatedSinceBackup;
-            summary = $"日服遊戲似乎已更新（目前版本 {resVer}，備份版本 {backup.JpResourceVersion}），請確認後再套用補丁";
+            summary = $"日服游戏似乎已更新（目前版本 {resVer}，备份版本 {backup.JpResourceVersion}），请确认後再应用补丁";
         }
         else
         {
             state = JpPatchState.IncompleteOrMixed;
-            summary = $"檔案狀態混合（已套用 {matchPatched} / 原版 {matchOriginal} / 其他 {unknown}），建議先執行還原";
+            summary = $"文件状态混合（已应用 {matchPatched} / 原版 {matchOriginal} / 其他 {unknown}），建议先运行还原";
         }
 
         return new JpInstallInspection
@@ -162,14 +162,14 @@ public sealed class JpPatchService
 
         // 1. Validate local language pack
         var packMeta = _packService.TryLoadMetadata(out string? packErr)
-            ?? throw new InvalidOperationException(packErr ?? "本機尚未提取或放置港台服語言包，請先提取語言包後再進行繁中化。");
+            ?? throw new InvalidOperationException(packErr ?? "本机尚未提取或放置国服语言包，请先提取语言包後再进行简中化。");
 
-        Report(3, "正在校驗本機語言包完整性…", $"本機語言包版本：{packMeta.ResourceVersion}");
+        Report(3, "正在校验本机语言包完整性…", $"本机语言包版本：{packMeta.ResourceVersion}");
         _packService.VerifyLocalPackFiles(packMeta);
 
         // 2. Resolve JP game directory
         var resolved = GamePathHelper.ResolveJpDataDir(jpSelectedFolder)
-            ?? throw new DirectoryNotFoundException("找不到有效的日服遊戲資料夾（需包含 AzurPromiliaJP_Data）。");
+            ?? throw new DirectoryNotFoundException("找不到有效的日服游戏文件夹（需包含 AzurPromiliaJP_Data）。");
         string jpDataDir = resolved.DataDir;
         var (jpResVer, jpBuiltinVer) = GamePathHelper.DetectGameVersions(jpDataDir);
 
@@ -188,8 +188,8 @@ public sealed class JpPatchService
 
             if (sameVersion && allPatched)
             {
-                Report(6, "偵測到先前已套用補丁，正在先從備份還原原版基準…",
-                    $"先還原日服原版檔案（備份版本 {existingBackup.JpResourceVersion}）再以新版語言包（{packMeta.ResourceVersion}）重新套用。");
+                Report(6, "检测到先前已应用补丁，正在先从备份还原原版基准…",
+                    $"先还原日服原版文件（备份版本 {existingBackup.JpResourceVersion}）再以新版语言包（{packMeta.ResourceVersion}）重新应用。");
                 RestoreCore(jpSelectedFolder, checkRunningProcess: false, progress: null, ct: ct);
             }
             else if (!sameVersion)
@@ -212,10 +212,10 @@ public sealed class JpPatchService
                         restoredUntouched++;
                     }
                 }
-                Report(6, "偵測到日服已更新版本，準備建立新版本的原版備份…",
+                Report(6, "检测到日服已更新版本，准备建立新版本的原版备份…",
                     restoredUntouched > 0
-                        ? $"日服版本已由 {existingBackup.JpResourceVersion} 更新至 {jpResVer}，已先將 {restoredUntouched} 個未更動檔案從舊備份還原為真正原版，接著重新備份目前原版檔案。"
-                        : $"日服版本已由 {existingBackup.JpResourceVersion} 更新至 {jpResVer}，將清除舊版備份並重新備份目前原版檔案。");
+                        ? $"日服版本已由 {existingBackup.JpResourceVersion} 更新至 {jpResVer}，已先将 {restoredUntouched} 个未更动文件从旧备份还原为真正原版，接着重新备份目前原版文件。"
+                        : $"日服版本已由 {existingBackup.JpResourceVersion} 更新至 {jpResVer}，将清除旧版备份并重新备份目前原版文件。");
                 SafeDeleteDirectory(_backupDir);
             }
             else
@@ -228,24 +228,24 @@ public sealed class JpPatchService
                            GamePathHelper.ComputeFileSha256(lp).Equals(f.OriginalSha256, StringComparison.OrdinalIgnoreCase);
                 });
                 if (!allOriginal)
-                    throw new InvalidOperationException("偵測到工作資料夾已有備份，且部分日服檔案狀態異常。請先點選「還原為日文原版」恢復乾淨原版後再重新套用。");
+                    throw new InvalidOperationException("检测到工作文件夹已有备份，且部分日服文件状态异常。请先点选「还原为日文原版」恢复乾净原版後再重新应用。");
                 SafeDeleteDirectory(_backupDir);
             }
         }
 
         ct.ThrowIfCancellationRequested();
-        Report(10, "正在解析日服 YooAsset 資源清單…", $"日服資料目錄：{jpDataDir}（資源版本：{jpResVer}，內建：{jpBuiltinVer}）");
+        Report(10, "正在解析日服 YooAsset 资源清单…", $"日服资料目录：{jpDataDir}（资源版本：{jpResVer}，内置：{jpBuiltinVer}）");
 
         // 4. Parse JP manifests dynamically
         string rawBaseMfPath = YooManifest.FindLatestUpdateManifestPath(jpDataDir, "raw_base_package")
-            ?? throw new FileNotFoundException("找不到日服 raw_base_package 清單檔。");
+            ?? throw new FileNotFoundException("找不到日服 raw_base_package 清单档。");
         string rawStreamMfPath = YooManifest.FindLatestUpdateManifestPath(jpDataDir, "raw_streaming_package")
-            ?? throw new FileNotFoundException("找不到日服 raw_streaming_package 清單檔。");
+            ?? throw new FileNotFoundException("找不到日服 raw_streaming_package 清单档。");
         string defaultUpdateMfPath = YooManifest.FindLatestUpdateManifestPath(jpDataDir, "default_package")
-            ?? throw new FileNotFoundException("找不到日服 default_package 更新清單檔。");
+            ?? throw new FileNotFoundException("找不到日服 default_package 更新清单档。");
         string? defaultBuiltinMfPath = YooManifest.FindBuiltinManifestPath(jpDataDir, "default_package");
         string staticMfPath = YooManifest.FindBuiltinManifestPath(jpDataDir, "static_package")
-            ?? throw new FileNotFoundException("找不到日服 static_package 內建清單檔。");
+            ?? throw new FileNotFoundException("找不到日服 static_package 内置清单档。");
 
         var rawBaseMf = YooManifest.ParseFile(rawBaseMfPath);
         var rawStreamMf = YooManifest.ParseFile(rawStreamMfPath);
@@ -255,28 +255,28 @@ public sealed class JpPatchService
 
         // Locate JP vstring.bytes & table_data.bytes
         var jpVstringAsset = rawBaseMf.Assets.FirstOrDefault(a => a.PathKey == 1)
-            ?? throw new InvalidDataException("日服 raw_base_package 清單中找不到 vstring.bytes。");
+            ?? throw new InvalidDataException("日服 raw_base_package 清单中找不到 vstring.bytes。");
         var jpVstringPack = rawBaseMf.Packs[rawBaseMf.Bundles[jpVstringAsset.BundleIndex].PackId];
         string jpVstringPath = YooManifest.ResolvePackFilePath(jpDataDir, "raw_base_package", jpVstringPack.Name)
-            ?? throw new FileNotFoundException($"找不到日服字串池封包：{jpVstringPack.Name}");
+            ?? throw new FileNotFoundException($"找不到日服字符串池封包：{jpVstringPack.Name}");
 
         // Verify original vstring pack matches manifest before touching anything!
         var preErr = rawBaseMf.VerifyPackFile(jpVstringPath);
         if (preErr.Count > 0)
-            throw new InvalidDataException("日服原版 vstring 封包校驗失敗：" + string.Join("; ", preErr));
+            throw new InvalidDataException("日服原版 vstring 封包校验失败：" + string.Join("; ", preErr));
 
         byte[] jpPoolOrigEnc = File.ReadAllBytes(jpVstringPath);
         byte[] jpPoolPlain = MmapCodec.Decode(jpPoolOrigEnc);
         var jpPool = new VStringPool(jpPoolPlain);
 
         var jpTableInfo = rawStreamMf.FindAssetByPath(jpPool, "Assets/ResourcesAssets/Config/NewTableMMap/table_data.bytes")
-            ?? throw new InvalidDataException("日服 raw_streaming_package 清單中找不到 table_data.bytes。");
+            ?? throw new InvalidDataException("日服 raw_streaming_package 清单中找不到 table_data.bytes。");
         string jpTablePath = YooManifest.ResolvePackFilePath(jpDataDir, "raw_streaming_package", jpTableInfo.Pack.Name)
-            ?? throw new FileNotFoundException($"找不到日服語言表封包：{jpTableInfo.Pack.Name}");
+            ?? throw new FileNotFoundException($"找不到日服语言表封包：{jpTableInfo.Pack.Name}");
 
         preErr = rawStreamMf.VerifyPackFile(jpTablePath);
         if (preErr.Count > 0)
-            throw new InvalidDataException("日服原版語言表封包校驗失敗：" + string.Join("; ", preErr));
+            throw new InvalidDataException("日服原版语言表封包校验失败：" + string.Join("; ", preErr));
 
         // Locate JP default_package font/sdf/staticText assets dynamically!
         const string JpFontA00 = "Assets/ResourcesLang/jp/UI/Font/a00.otf";
@@ -295,7 +295,7 @@ public sealed class JpPatchService
             JpSdfA00, JpSdfB00, JpSdfC00, JpStaticText
         };
 
-        Report(18, "正在定位日服字型與介面文字封包…");
+        Report(18, "正在定位日服字体与界面文字封包…");
         var updateFound = defaultUpdateMf.FindAssetsByPaths(jpPool, targetDefaultPaths);
         var builtinFound = defaultBuiltinMf != null
             ? defaultBuiltinMf.FindAssetsByPaths(jpPool, targetDefaultPaths)
@@ -347,8 +347,8 @@ public sealed class JpPatchService
         GamePathHelper.AssertFreeDiskSpace(jpDataDir, allTargetRels.Max(r => new FileInfo(GamePathHelper.GetSafeChildPath(jpDataDir, r)).Length));
 
         // 5. Step A: Backup all original JP files to <WorkDir>\Backup\ FIRST!
-        Report(24, $"正在備份 {allTargetRels.Count} 個日服原版檔案至工作資料夾…",
-            $"開始備份 {allTargetRels.Count} 個日服檔案（總計 {totalTargetBytes / 1024.0 / 1024.0:F1} MB）…");
+        Report(24, $"正在备份 {allTargetRels.Count} 个日服原版文件至工作文件夹…",
+            $"开始备份 {allTargetRels.Count} 个日服文件（总计 {totalTargetBytes / 1024.0 / 1024.0:F1} MB）…");
 
         string backupFilesRoot = Path.Combine(_backupDir, "files");
         Directory.CreateDirectory(backupFilesRoot);
@@ -374,7 +374,7 @@ public sealed class JpPatchService
             string srcSha = GamePathHelper.ComputeFileSha256(srcFull);
             string dstSha = GamePathHelper.ComputeFileSha256(dstFull);
             if (!srcSha.Equals(dstSha, StringComparison.OrdinalIgnoreCase))
-                throw new IOException($"備份檔案雜湊驗證失敗：{rel}");
+                throw new IOException($"备份文件哈希验证失败：{rel}");
 
             backupManifest.Files.Add(new BackupFileRecord
             {
@@ -385,7 +385,7 @@ public sealed class JpPatchService
             });
         }
         SaveBackupManifest(backupManifest);
-        Report(34, "原版備份完成，正在載入本機語言包…", $"已安全備份全部 {backupManifest.Files.Count} 個原版檔案至 {_backupDir}。");
+        Report(34, "原版备份完成，正在载入本机语言包…", $"已安全备份全部 {backupManifest.Files.Count} 个原版文件至 {_backupDir}。");
 
         // 6. Step B: Build all patched files in staging directory
         string stageDir = Path.Combine(_workDir, ".patch-stage-" + Guid.NewGuid().ToString("N")[..8]);
@@ -415,14 +415,14 @@ public sealed class JpPatchService
             }
 
             // (1) Patch VStringPool + Table Data
-            Report(40, "正在比對並重建日服字串池（vstring.bytes）…");
+            Report(40, "正在比对并重建日服字符串池（vstring.bytes）…");
             ct.ThrowIfCancellationRequested();
 
             byte[] jpTableOrigEnc = File.ReadAllBytes(jpTablePath);
             byte[] jpTablePlain = MmapCodec.Decode(jpTableOrigEnc);
             var jpTableIdx = LanguageTableCodec.ReadIndex(jpTablePlain);
             if (!jpTableIdx.LangTables.TryGetValue("jp", out var jpLangTables))
-                throw new InvalidDataException("日服語言表中找不到 jp 語系區段。");
+                throw new InvalidDataException("日服语言表中找不到 jp 语系区段。");
 
             var additions = new List<(string Text, ulong Hash)>();
             var addedLookup = new Dictionary<(ulong Hash, string Text), uint>();
@@ -470,20 +470,20 @@ public sealed class JpPatchService
             SaveStaged(relVstring, poolResult.EncryptedBytes);
             var errs = rawBaseMf.VerifyPackFile(stagedOutputs[relVstring].StagePath);
             if (errs.Count > 0)
-                throw new InvalidOperationException("重建後 vstring 封包校驗失敗：" + string.Join("; ", errs));
+                throw new InvalidOperationException("重建後 vstring 封包校验失败：" + string.Join("; ", errs));
 
-            Report(54, "正在補丁日服語言表（table_data.bytes）並進行 CRC32 配平…",
-                $"字串池重建完成：保留原鍵 {poolResult.SourceKeyCount:N0}、新增繁體字串 {poolResult.AddedStringCount:N0}、質數桶 {poolResult.NewCapacity:N0}、CRC32={poolResult.OriginalCrc32:x8} 100% 符合！");
+            Report(54, "正在补丁日服语言表（table_data.bytes）并进行 CRC32 配平…",
+                $"字符串池重建完成：保留原键 {poolResult.SourceKeyCount:N0}、新增简体字符串 {poolResult.AddedStringCount:N0}、质数桶 {poolResult.NewCapacity:N0}、CRC32={poolResult.OriginalCrc32:x8} 100% 符合！");
             ct.ThrowIfCancellationRequested();
 
             var tableResult = LanguageTableCodec.PatchTableWithCrc(jpTableOrigEnc, jpTablePlain, tableReplacements, "jp");
             SaveStaged(relTable, tableResult.EncryptedBytes);
             errs = rawStreamMf.VerifyPackFile(stagedOutputs[relTable].StagePath);
             if (errs.Count > 0)
-                throw new InvalidOperationException("補丁後語言表封包校驗失敗：" + string.Join("; ", errs));
+                throw new InvalidOperationException("补丁後语言表封包校验失败：" + string.Join("; ", errs));
 
-            Report(64, "正在補丁內建啟動文案（resources.assets）…",
-                $"語言表補丁完成：比對命中 {totalMatched:N0} / {tableResult.TotalRows:N0} 筆、實質替換 {tableResult.ReplacedRows:N0} 筆、配平置換 {tableResult.EntryPairSwaps} 對、CRC32={tableResult.OriginalCrc32:x8} 100% 符合！");
+            Report(64, "正在补丁内置启动文案（resources.assets）…",
+                $"语言表补丁完成：比对命中 {totalMatched:N0} / {tableResult.TotalRows:N0} 笔、实质替换 {tableResult.ReplacedRows:N0} 笔、配平置换 {tableResult.EntryPairSwaps} 对、CRC32={tableResult.OriginalCrc32:x8} 100% 符合！");
             ct.ThrowIfCancellationRequested();
 
             // (2) Patch resources.assets (builtInLangString)
@@ -497,8 +497,8 @@ public sealed class JpPatchService
             jpBuiltIn.Data = SerializedFileDoc.BuildTextAsset(jpBuiltIn.Name, patchedBuiltInCsv);
             byte[] newResAssets = jpResDoc.Save(padToExactSize: jpResRaw.Length);
             SaveStaged(relResAssets, newResAssets);
-            Report(70, "正在補丁靜態套件（static_package：字型與啟動文案）…",
-                $"resources.assets 補丁完成：替換 {biReplaced} / {biTotal} 筆啟動文案，檔案維持原長 {newResAssets.Length:N0} bytes。");
+            Report(70, "正在补丁静态套件（static_package：字体与启动文案）…",
+                $"resources.assets 补丁完成：替换 {biReplaced} / {biTotal} 笔启动文案，文件维持原长 {newResAssets.Length:N0} bytes。");
             ct.ThrowIfCancellationRequested();
 
             // (3) Patch static_package (updatableBuiltInLangString + a00/b00/c00 fonts)
@@ -525,9 +525,9 @@ public sealed class JpPatchService
             SaveStaged(relStatic, newStaticPack);
             errs = staticMf.VerifyPackFile(stagedOutputs[relStatic].StagePath);
             if (errs.Count > 0)
-                throw new InvalidOperationException("補丁後 static_package 校驗失敗：" + string.Join("; ", errs));
-            Report(80, "正在補丁日服字型、SDF 與靜態文字封包…",
-                $"static_package 重打包完成（{Path.GetFileName(jpStaticPath)}，原大小與 CRC32 100% 符合）。");
+                throw new InvalidOperationException("补丁後 static_package 校验失败：" + string.Join("; ", errs));
+            Report(80, "正在补丁日服字体、SDF 与静态文字封包…",
+                $"static_package 重打包完成（{Path.GetFileName(jpStaticPath)}，原大小与 CRC32 100% 符合）。");
             ct.ThrowIfCancellationRequested();
 
             // (4) Patch default_package packs (Fonts, TMP SDFs, StaticText)
@@ -588,16 +588,16 @@ public sealed class JpPatchService
                 {
                     errs = mf.VerifyPackFile(stagedOutputs[relPack].StagePath);
                     if (errs.Count > 0)
-                        throw new InvalidOperationException($"封包 {relPack} 校驗失敗：{string.Join("; ", errs)}");
+                        throw new InvalidOperationException($"封包 {relPack} 校验失败：{string.Join("; ", errs)}");
                 }
 
                 double pct = 80 + 12.0 * packIdx / Math.Max(1, packPatchPlans.Count);
-                Report(pct, $"已完成封包補丁 ({packIdx}/{packPatchPlans.Count})…",
-                    $"封包完成：{relPack}（修改 {segTasks.Count} 個分段，整包與全部分段 CRC32 100% 符合）。");
+                Report(pct, $"已完成封包补丁 ({packIdx}/{packPatchPlans.Count})…",
+                    $"封包完成：{relPack}（修改 {segTasks.Count} 个分段，整包与全部分段 CRC32 100% 符合）。");
             }
 
             // 7. Step C: Atomic commit into JP game folder with rollback on any error
-            Report(94, "正在安全寫入日服遊戲資料夾…");
+            Report(94, "正在安全写入日服游戏文件夹…");
             var committed = new List<BackupFileRecord>();
             try
             {
@@ -628,8 +628,8 @@ public sealed class JpPatchService
                 throw;
             }
 
-            Report(100, "日服繁體中文化套用完成！",
-                $"全部 {backupManifest.Files.Count} 個日服檔案已完成等長原 CRC32 繁體中文化，未更動任何清單檔。現在可以啟動日服遊玩！");
+            Report(100, "日服简体中文化应用完成！",
+                $"全部 {backupManifest.Files.Count} 个日服文件已完成等长原 CRC32 简体中文化，未更动任何清单档。现在可以启动日服游玩！");
         }
         finally
         {
@@ -659,14 +659,14 @@ public sealed class JpPatchService
             GamePathHelper.AssertJpGameNotRunning();
 
         var resolved = GamePathHelper.ResolveJpDataDir(jpSelectedFolder)
-            ?? throw new DirectoryNotFoundException("找不到有效的日服遊戲資料夾。");
+            ?? throw new DirectoryNotFoundException("找不到有效的日服游戏文件夹。");
         string jpDataDir = resolved.DataDir;
 
         var backup = TryLoadBackupManifest()
-            ?? throw new FileNotFoundException("工作資料夾中找不到日服原版備份紀錄（Backup/backup_manifest.json），無法執行還原。");
+            ?? throw new FileNotFoundException("工作文件夹中找不到日服原版备份纪录（Backup/backup_manifest.json），无法运行还原。");
 
         string backupFilesRoot = Path.Combine(_backupDir, "files");
-        Report(10, "正在校驗備份檔案完整性…", $"找到備份紀錄：日服版本 {backup.JpResourceVersion}，共 {backup.Files.Count} 個檔案。");
+        Report(10, "正在校验备份文件完整性…", $"找到备份纪录：日服版本 {backup.JpResourceVersion}，共 {backup.Files.Count} 个文件。");
 
         // Verify ALL backup files before overwriting anything
         foreach (var rec in backup.Files)
@@ -674,13 +674,13 @@ public sealed class JpPatchService
             ct.ThrowIfCancellationRequested();
             string bakPath = GamePathHelper.GetSafeChildPath(backupFilesRoot, rec.RelativePath);
             if (!File.Exists(bakPath))
-                throw new FileNotFoundException($"備份檔案遺失，已中止還原：{rec.RelativePath}");
+                throw new FileNotFoundException($"备份文件遗失，已中止还原：{rec.RelativePath}");
             string sha = GamePathHelper.ComputeFileSha256(bakPath);
             if (!sha.Equals(rec.OriginalSha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"備份檔案雜湊校驗失敗（已損毀），已中止還原：{rec.RelativePath}");
+                throw new InvalidDataException($"备份文件哈希校验失败（已损毁），已中止还原：{rec.RelativePath}");
         }
 
-        Report(35, "備份檔全數校驗通過，正在還原日服檔案…");
+        Report(35, "备份档全数校验通过，正在还原日服文件…");
         for (int i = 0; i < backup.Files.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
@@ -690,24 +690,24 @@ public sealed class JpPatchService
             AtomicReplaceFile(bakPath, targetPath, rec.OriginalSha256);
 
             double pct = 35 + 55.0 * (i + 1) / backup.Files.Count;
-            Report(pct, $"正在還原 ({i + 1}/{backup.Files.Count})…", $"已還原：{rec.RelativePath}");
+            Report(pct, $"正在还原 ({i + 1}/{backup.Files.Count})…", $"已还原：{rec.RelativePath}");
         }
 
         // Verify all restored files match OriginalSha256
-        Report(95, "正在最終驗證還原結果…");
+        Report(95, "正在最终验证还原结果…");
         foreach (var rec in backup.Files)
         {
             string targetPath = GamePathHelper.GetSafeChildPath(jpDataDir, rec.RelativePath);
             string sha = GamePathHelper.ComputeFileSha256(targetPath);
             if (!sha.Equals(rec.OriginalSha256, StringComparison.OrdinalIgnoreCase))
-                throw new IOException($"還原後驗證失敗：{rec.RelativePath}");
+                throw new IOException($"还原後验证失败：{rec.RelativePath}");
         }
 
         // Clean up backup folder after 100% verified restore
         SafeDeleteDirectory(_backupDir);
 
-        Report(100, "已完整還原為日文原版！",
-            $"全部 {backup.Files.Count} 個檔案皆已還原並通過 SHA-256 驗證，並已清除暫存備份資料夾。");
+        Report(100, "已完整还原为日文原版！",
+            $"全部 {backup.Files.Count} 个文件皆已还原并通过 SHA-256 验证，并已清除暂存备份文件夹。");
     }
 
     public async Task<List<string>> VerifyJpIntegrityAsync(
@@ -721,14 +721,14 @@ public sealed class JpPatchService
                 progress?.Report(new OperationProgress(pct, stage, log));
 
             var resolved = GamePathHelper.ResolveJpDataDir(jpSelectedFolder)
-                ?? throw new DirectoryNotFoundException("找不到有效的日服遊戲資料夾。");
+                ?? throw new DirectoryNotFoundException("找不到有效的日服游戏文件夹。");
             string jpDataDir = resolved.DataDir;
 
             var backup = TryLoadBackupManifest();
             var errors = new List<string>();
             if (backup == null || backup.Files.Count == 0)
             {
-                Report(100, "目前尚未建立備份紀錄，無需檢查補丁檔案。", "目前尚未套用補丁（無備份紀錄）。");
+                Report(100, "目前尚未建立备份纪录，无需检查补丁文件。", "目前尚未应用补丁（无备份纪录）。");
                 return errors;
             }
 
@@ -748,12 +748,12 @@ public sealed class JpPatchService
                 string livePath = GamePathHelper.GetSafeChildPath(jpDataDir, rec.RelativePath);
                 if (!File.Exists(livePath))
                 {
-                    errors.Add($"遺失檔案：{rec.RelativePath}");
+                    errors.Add($"遗失文件：{rec.RelativePath}");
                     continue;
                 }
                 var fi = new FileInfo(livePath);
                 if (fi.Length != rec.OriginalSize)
-                    errors.Add($"檔案大小不符：{rec.RelativePath}（{fi.Length} != {rec.OriginalSize}）");
+                    errors.Add($"文件大小不符：{rec.RelativePath}（{fi.Length} != {rec.OriginalSize}）");
 
                 if (rec.RelativePath.EndsWith(".r", StringComparison.OrdinalIgnoreCase))
                 {
@@ -769,13 +769,13 @@ public sealed class JpPatchService
                 }
 
                 double pct = 100.0 * (i + 1) / backup.Files.Count;
-                Report(pct, $"正在校驗 ({i + 1}/{backup.Files.Count})…", $"已檢查：{rec.RelativePath}");
+                Report(pct, $"正在校验 ({i + 1}/{backup.Files.Count})…", $"已检查：{rec.RelativePath}");
             }
 
             if (errors.Count == 0)
-                Report(100, "完整性檢查通過！", $"全部 {backup.Files.Count} 個檔案之大小、整包與分段 CRC32 均 100% 符合原版清單。");
+                Report(100, "完整性检查通过！", $"全部 {backup.Files.Count} 个文件之大小、整包与分段 CRC32 均 100% 符合原版清单。");
             else
-                Report(100, $"檢查發現 {errors.Count} 項異常。", string.Join(Environment.NewLine, errors));
+                Report(100, $"检查发现 {errors.Count} 项异常。", string.Join(Environment.NewLine, errors));
 
             return errors;
         }, ct);
@@ -798,7 +798,7 @@ public sealed class JpPatchService
             File.Copy(sourcePath, tempPath, overwrite: false);
             string actualSha = GamePathHelper.ComputeFileSha256(tempPath);
             if (!actualSha.Equals(expectedSha256, StringComparison.OrdinalIgnoreCase))
-                throw new IOException($"暫存檔寫入驗證失敗：{targetPath}");
+                throw new IOException($"暂存档写入验证失败：{targetPath}");
 
             if (File.Exists(targetPath))
                 File.Replace(tempPath, targetPath, destinationBackupFileName: null);

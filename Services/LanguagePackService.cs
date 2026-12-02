@@ -6,13 +6,13 @@ using AzurPromiliaJP2TC.Core;
 namespace AzurPromiliaJP2TC.Services;
 
 /// <summary>
-/// 功能 ①：從港台服遊戲資料夾動態提取語言包（文字表、啟動內建文案、靜態文字與繁體字型），
-/// 儲存於獨立工作資料夾的 LanguagePack 目錄中，供本機或打包分享後一鍵套用。
+/// 功能 ①：从国服游戏文件夹动态提取语言包（文字表、启动内置文案、静态文字与简体字体），
+/// 储存於独立工作文件夹的 LanguagePack 目录中，供本机或打包分享後一键应用。
 /// </summary>
 public sealed class LanguagePackService
 {
     public const string MetaFileName = "pack_meta.json";
-    public const string TablesFileName = "cht_tables.bin.gz";
+    public const string TablesFileName = "chs_tables.bin.gz";
     public const string StaticTextFileName = "static_text.json";
     public const string BuiltInCsvFileName = "builtin_lang.csv";
     public const string UpdatableBuiltInCsvFileName = "updatable_builtin_lang.csv";
@@ -42,19 +42,19 @@ public sealed class LanguagePackService
             var meta = JsonSerializer.Deserialize<LanguagePackMetadata>(File.ReadAllText(metaPath, Encoding.UTF8));
             if (meta == null)
             {
-                errorReason = "語言包描述檔內容為空。";
+                errorReason = "语言包描述档内容为空。";
                 return null;
             }
             if (!File.Exists(Path.Combine(_packDir, TablesFileName)))
             {
-                errorReason = "語言包缺少核心文字資料檔（cht_tables.bin.gz）。";
+                errorReason = "语言包缺少核心文字资料档（chs_tables.bin.gz）。";
                 return null;
             }
             return meta;
         }
         catch (Exception ex)
         {
-            errorReason = $"讀取本機語言包失敗：{ex.Message}";
+            errorReason = $"读取本机语言包失败：{ex.Message}";
             return null;
         }
     }
@@ -65,22 +65,22 @@ public sealed class LanguagePackService
         {
             string full = GamePathHelper.GetSafeChildPath(_packDir, rel);
             if (!File.Exists(full))
-                throw new FileNotFoundException($"本機語言包檔案遺失：{rel}");
+                throw new FileNotFoundException($"本机语言包文件遗失：{rel}");
             string actual = GamePathHelper.ComputeFileSha256(full);
             if (!string.Equals(actual, expectedSha, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"本機語言包檔案校驗失敗（可能已損毀）：{rel}");
+                throw new InvalidDataException($"本机语言包文件校验失败（可能已损毁）：{rel}");
         }
     }
 
-    public async Task<LanguagePackMetadata> ExtractFromTcAsync(
+    public async Task<LanguagePackMetadata> ExtractFromCnAsync(
         string tcSelectedFolder,
         IProgress<OperationProgress>? progress = null,
         CancellationToken ct = default)
     {
-        return await Task.Run(() => ExtractFromTcCore(tcSelectedFolder, progress, ct), ct);
+        return await Task.Run(() => ExtractFromCnCore(tcSelectedFolder, progress, ct), ct);
     }
 
-    private LanguagePackMetadata ExtractFromTcCore(
+    private LanguagePackMetadata ExtractFromCnCore(
         string tcSelectedFolder,
         IProgress<OperationProgress>? progress,
         CancellationToken ct)
@@ -88,21 +88,21 @@ public sealed class LanguagePackService
         void Report(double pct, string stage, string? log = null) =>
             progress?.Report(new OperationProgress(pct, stage, log));
 
-        var resolved = GamePathHelper.ResolveTcDataDir(tcSelectedFolder)
-            ?? throw new DirectoryNotFoundException("找不到有效的港台服遊戲資料夾（需包含 AzurPromilia_Data、.res 與 resources.assets）。");
+        var resolved = GamePathHelper.ResolveCnDataDir(tcSelectedFolder)
+            ?? throw new DirectoryNotFoundException("找不到有效的国服游戏文件夹（需包含 AzurPromilia_Data、.res 与 resources.assets）。");
 
         string tcDataDir = resolved.DataDir;
-        Report(3, "正在讀取港台服資源清單…", $"已定位港台服資料目錄：{tcDataDir}");
+        Report(3, "正在读取国服资源清单…", $"已定位国服资料目录：{tcDataDir}");
 
         // 1. Parse manifests dynamically
         string rawBaseMfPath = YooManifest.FindLatestUpdateManifestPath(tcDataDir, "raw_base_package")
-            ?? throw new FileNotFoundException("找不到港台服 raw_base_package 清單檔。");
+            ?? throw new FileNotFoundException("找不到国服 raw_base_package 清单档。");
         string rawStreamMfPath = YooManifest.FindLatestUpdateManifestPath(tcDataDir, "raw_streaming_package")
-            ?? throw new FileNotFoundException("找不到港台服 raw_streaming_package 清單檔。");
+            ?? throw new FileNotFoundException("找不到国服 raw_streaming_package 清单档。");
         string defaultMfPath = YooManifest.FindLatestUpdateManifestPath(tcDataDir, "default_package")
-            ?? throw new FileNotFoundException("找不到港台服 default_package 清單檔。");
+            ?? throw new FileNotFoundException("找不到国服 default_package 清单档。");
         string staticMfPath = YooManifest.FindBuiltinManifestPath(tcDataDir, "static_package")
-            ?? throw new FileNotFoundException("找不到港台服 static_package 內建清單檔。");
+            ?? throw new FileNotFoundException("找不到国服 static_package 内置清单档。");
 
         var rawBaseMf = YooManifest.ParseFile(rawBaseMfPath);
         var rawStreamMf = YooManifest.ParseFile(rawStreamMfPath);
@@ -110,41 +110,41 @@ public sealed class LanguagePackService
 
         string resVersion = rawBaseMf.Version;
         string builtinVersion = staticMf.Version;
-        Report(8, $"已偵測港台服版本 {resVersion}，正在解碼字串池…",
-            $"港台服資源版本：{resVersion}（內建版本：{builtinVersion}）");
+        Report(8, $"已检测国服版本 {resVersion}，正在解码字符串池…",
+            $"国服资源版本：{resVersion}（内置版本：{builtinVersion}）");
         ct.ThrowIfCancellationRequested();
 
         // 2. Locate vstring.bytes (asset with pathKey == 1 in raw_base_package)
         var vstringAsset = rawBaseMf.Assets.FirstOrDefault(a => a.PathKey == 1)
-            ?? throw new InvalidDataException("raw_base_package 清單中找不到 vstring.bytes 資產項目。");
+            ?? throw new InvalidDataException("raw_base_package 清单中找不到 vstring.bytes 资产项目。");
         var vstringBundle = rawBaseMf.Bundles[vstringAsset.BundleIndex];
         var vstringPack = rawBaseMf.Packs[vstringBundle.PackId];
         string vstringPath = YooManifest.ResolvePackFilePath(tcDataDir, "raw_base_package", vstringPack.Name)
-            ?? throw new FileNotFoundException($"找不到港台服字串池封包：{vstringPack.Name}");
+            ?? throw new FileNotFoundException($"找不到国服字符串池封包：{vstringPack.Name}");
 
         byte[] tcPoolPlain = MmapCodec.DecodeFile(vstringPath);
         var tcPool = new VStringPool(tcPoolPlain);
         string? checkPath = tcPool.GetString(1);
         if (checkPath == null || !checkPath.EndsWith("vstring.bytes", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"港台服字串池驗證失敗（key=1 為 {checkPath}）。");
+            throw new InvalidDataException($"国服字符串池验证失败（key=1 为 {checkPath}）。");
 
-        Report(18, "正在解碼港台服語言文字表…",
-            $"已載入港台服字串池（{vstringPack.Name}，共 {tcPool.Count:N0} 筆字串）。");
+        Report(18, "正在解码国服语言文字表…",
+            $"已载入国服字符串池（{vstringPack.Name}，共 {tcPool.Count:N0} 笔字符串）。");
         ct.ThrowIfCancellationRequested();
 
         // 3. Locate table_data.bytes in raw_streaming_package
         var tableInfo = rawStreamMf.FindAssetByPath(tcPool, "Assets/ResourcesAssets/Config/NewTableMMap/table_data.bytes")
-            ?? throw new InvalidDataException("raw_streaming_package 清單中找不到 table_data.bytes。");
+            ?? throw new InvalidDataException("raw_streaming_package 清单中找不到 table_data.bytes。");
         string tablePath = YooManifest.ResolvePackFilePath(tcDataDir, "raw_streaming_package", tableInfo.Pack.Name)
-            ?? throw new FileNotFoundException($"找不到港台服語言表封包：{tableInfo.Pack.Name}");
+            ?? throw new FileNotFoundException($"找不到国服语言表封包：{tableInfo.Pack.Name}");
 
         byte[] tcTablePlain = MmapCodec.DecodeFile(tablePath);
         var tcTableIdx = LanguageTableCodec.ReadIndex(tcTablePlain);
-        if (!tcTableIdx.LangTables.TryGetValue("cht", out var chtTables))
-            throw new InvalidDataException("港台服語言表中找不到繁體中文（cht）語系區段。");
+        if (!tcTableIdx.LangTables.TryGetValue("chs", out var chsTables))
+            throw new InvalidDataException("国服语言表中找不到简体中文（chs）语系区段。");
 
-        Report(28, "正在整理繁體中文語言表與官方雜湊…",
-            $"已解析港台服語言表（{tableInfo.Pack.Name}，共 {chtTables.Count} 張 cht 資料表）。");
+        Report(28, "正在整理简体中文语言表与官方哈希…",
+            $"已解析国服语言表（{tableInfo.Pack.Name}，共 {chsTables.Count} 张 chs 资料表）。");
         ct.ThrowIfCancellationRequested();
 
         var keyToHash = tcPool.BuildKeyToHashMap();
@@ -152,7 +152,7 @@ public sealed class LanguagePackService
         var dedupMap = new Dictionary<(ulong Hash, string Text), int>();
         int totalRows = 0;
 
-        foreach (var (tName, physOff) in chtTables)
+        foreach (var (tName, physOff) in chsTables)
         {
             var rows = LanguageTableCodec.ReadRows(tcTablePlain, physOff);
             var outRows = new List<(long, int)>(rows.Count);
@@ -165,7 +165,7 @@ public sealed class LanguagePackService
                     continue;
                 }
                 if (!keyToHash.TryGetValue((int)r.VStringKey, out ulong hash))
-                    throw new InvalidDataException($"字串鍵 {r.VStringKey} 缺少對應雜湊值。");
+                    throw new InvalidDataException($"字符串键 {r.VStringKey} 缺少对应哈希值。");
 
                 var token = (hash, text);
                 if (!dedupMap.TryGetValue(token, out int strIdx))
@@ -180,22 +180,22 @@ public sealed class LanguagePackService
             totalRows += outRows.Count;
         }
 
-        Report(45, "正在提取內建啟動文案（builtInLangString）…",
-            $"已完成繁體文字去重整理：共 {totalRows:N0} 筆資料列、{extracted.Strings.Count:N0} 筆唯一字串。");
+        Report(45, "正在提取内置启动文案（builtInLangString）…",
+            $"已完成简体文字去重整理：共 {totalRows:N0} 笔资料列、{extracted.Strings.Count:N0} 笔唯一字符串。");
         ct.ThrowIfCancellationRequested();
 
         // 4. Extract builtInLangString from TC resources.assets
         string tcResAssetsPath = Path.Combine(tcDataDir, "resources.assets");
         var tcResDoc = SerializedFileDoc.Parse(File.ReadAllBytes(tcResAssetsPath));
         var builtInObj = tcResDoc.Objects.FirstOrDefault(o => o.ClassId == 49 && o.Name == "builtInLangString")
-            ?? throw new InvalidDataException("港台服 resources.assets 中找不到 builtInLangString。");
+            ?? throw new InvalidDataException("国服 resources.assets 中找不到 builtInLangString。");
         string builtInCsv = SerializedFileDoc.ReadTextAssetScript(builtInObj.Data);
 
         // 5. Extract updatableBuiltInLangString from TC static_package
-        Report(54, "正在提取靜態套件文案（updatableBuiltInLangString）…");
+        Report(54, "正在提取静态套件文案（updatableBuiltInLangString）…");
         var staticPack = staticMf.Packs.OrderByDescending(p => p.Size).First();
         string staticPackPath = YooManifest.ResolvePackFilePath(tcDataDir, "static_package", staticPack.Name, preferUpdate: false)
-            ?? throw new FileNotFoundException($"找不到港台服 static_package 封包：{staticPack.Name}");
+            ?? throw new FileNotFoundException($"找不到国服 static_package 封包：{staticPack.Name}");
         var staticBundle = UnityBundleCodec.Unpack(File.ReadAllBytes(staticPackPath));
         var staticCabDoc = SerializedFileDoc.Parse(staticBundle.Nodes[0].Data);
         var updatableObj = staticCabDoc.Objects.FirstOrDefault(o => o.ClassId == 49 && o.Name == "updatableBuiltInLangString");
@@ -203,15 +203,15 @@ public sealed class LanguagePackService
             ? SerializedFileDoc.ReadTextAssetScript(updatableObj.Data)
             : builtInCsv;
 
-        Report(64, "正在解析港台服 default_package 清單以定位字型與靜態介面文字…");
+        Report(64, "正在解析国服 default_package 清单以定位字体与静态界面文字…");
         ct.ThrowIfCancellationRequested();
 
         // 6. Locate TC StaticText + Fonts (a00, b00, c00) from default_package
-        const string PathStaticText = "Assets/ResourcesLang/cht/UI/StaticText/ast_staticTextKeyConfig.asset";
-        const string PathFontA00 = "Assets/ResourcesLang/cht/UI/Font/a00.otf";
-        const string PathFontB00 = "Assets/ResourcesLang/cht/UI/Font/b00.otf";
-        const string PathFontC00Ttf = "Assets/ResourcesLang/cht/UI/Font/c00.ttf";
-        const string PathFontC00Otf = "Assets/ResourcesLang/cht/UI/Font/c00.otf";
+        const string PathStaticText = "Assets/ResourcesLang/chs/UI/StaticText/ast_staticTextKeyConfig.asset";
+        const string PathFontA00 = "Assets/ResourcesLang/chs/UI/Font/a00.otf";
+        const string PathFontB00 = "Assets/ResourcesLang/chs/UI/Font/b00.otf";
+        const string PathFontC00Ttf = "Assets/ResourcesLang/chs/UI/Font/c00.ttf";
+        const string PathFontC00Otf = "Assets/ResourcesLang/chs/UI/Font/c00.otf";
 
         var defaultMf = YooManifest.ParseFile(defaultMfPath);
         var found = defaultMf.FindAssetsByPaths(tcPool, new[]
@@ -222,7 +222,7 @@ public sealed class LanguagePackService
         byte[] ReadBundleSegment(YooBundleEntry bundle, YooPackEntry pack)
         {
             string packPath = YooManifest.ResolvePackFilePath(tcDataDir, "default_package", pack.Name)
-                ?? throw new FileNotFoundException($"找不到港台服封包：{pack.Name}");
+                ?? throw new FileNotFoundException($"找不到国服封包：{pack.Name}");
             using var fs = new FileStream(packPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             fs.Position = bundle.Offset;
             byte[] seg = new byte[bundle.Size];
@@ -232,36 +232,36 @@ public sealed class LanguagePackService
 
         // StaticText
         if (!found.TryGetValue(PathStaticText, out var stEntry))
-            throw new InvalidDataException("港台服清單中找不到 ast_staticTextKeyConfig.asset。");
+            throw new InvalidDataException("国服清单中找不到 ast_staticTextKeyConfig.asset。");
         var stBundle = UnityBundleCodec.Unpack(ReadBundleSegment(stEntry.Bundle, stEntry.Pack));
         var stDoc = SerializedFileDoc.Parse(stBundle.Nodes[0].Data);
         var stObj = stDoc.Objects.First(o => o.ClassId == 114);
         var staticTextPairs = SerializedFileDoc.ReadStaticTextPairs(stObj.Data);
 
-        Report(74, "正在提取港台服繁體字型（a00 / b00 / c00）…",
-            $"已提取靜態介面文字：{staticTextPairs.Count:N0} 筆。");
+        Report(74, "正在提取国服简体字体（a00 / b00 / c00）…",
+            $"已提取静态界面文字：{staticTextPairs.Count:N0} 笔。");
         ct.ThrowIfCancellationRequested();
 
         // Fonts
-        byte[] ExtractTcFont(string pathKey, string label)
+        byte[] ExtractCnFont(string pathKey, string label)
         {
             if (!found.TryGetValue(pathKey, out var entry))
-                throw new InvalidDataException($"港台服清單中找不到字型：{pathKey}");
+                throw new InvalidDataException($"国服清单中找不到字体：{pathKey}");
             var b = UnityBundleCodec.Unpack(ReadBundleSegment(entry.Bundle, entry.Pack));
             var d = SerializedFileDoc.Parse(b.Nodes[0].Data);
             var fObj = d.Objects.First(o => o.ClassId == 128);
             byte[] fontBytes = SerializedFileDoc.ExtractFontData(fObj.Data);
-            Report(80, $"已提取繁體字型 {label}…", $"已提取港台服字型 {label}（{fontBytes.Length / 1024.0 / 1024.0:F2} MB）。");
+            Report(80, $"已提取简体字体 {label}…", $"已提取国服字体 {label}（{fontBytes.Length / 1024.0 / 1024.0:F2} MB）。");
             return fontBytes;
         }
 
-        byte[] fontA00 = ExtractTcFont(PathFontA00, "a00");
-        byte[] fontB00 = ExtractTcFont(PathFontB00, "b00");
+        byte[] fontA00 = ExtractCnFont(PathFontA00, "a00");
+        byte[] fontB00 = ExtractCnFont(PathFontB00, "b00");
         string c00Key = found.ContainsKey(PathFontC00Ttf) ? PathFontC00Ttf : PathFontC00Otf;
-        byte[] fontC00 = ExtractTcFont(c00Key, "c00");
+        byte[] fontC00 = ExtractCnFont(c00Key, "c00");
 
         ct.ThrowIfCancellationRequested();
-        Report(88, "正在壓縮並寫入本機語言包…");
+        Report(88, "正在压缩并写入本机语言包…");
 
         // 7. Write into staging directory then swap atomically
         string stagingDir = _packDir + ".staging-" + Guid.NewGuid().ToString("N")[..8];
@@ -302,7 +302,7 @@ public sealed class LanguagePackService
             var meta = new LanguagePackMetadata
             {
                 FormatVersion = 1,
-                SourceRegion = "TC",
+                SourceRegion = "CN",
                 ResourceVersion = resVersion,
                 BuiltinVersion = builtinVersion,
                 ExtractedAt = DateTimeOffset.Now,
@@ -340,8 +340,8 @@ public sealed class LanguagePackService
                 try { Directory.Delete(oldDir, recursive: true); } catch { }
             }
 
-            Report(100, "港台服語言包提取完成！",
-                $"語言包已儲存至：{_packDir}（版本 {resVersion}，共 {totalRows:N0} 筆文本與 3 套繁體字型）。");
+            Report(100, "国服语言包提取完成！",
+                $"语言包已储存至：{_packDir}（版本 {resVersion}，共 {totalRows:N0} 笔文本与 3 套简体字体）。");
             return meta;
         }
         catch

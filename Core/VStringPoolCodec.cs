@@ -156,7 +156,7 @@ public sealed record PoolRebuildResult(
     uint OriginalCrc32);
 
 /// <summary>
-/// 將新增的繁體中文字串追加至日服 VStringPool，並自動縮減雜湊表質數桶容量以維持原始檔長與原始 CRC32。
+/// 將新增的简体中文字串追加至日服 VStringPool，並自動縮減雜湊表質數桶容量以維持原始檔長與原始 CRC32。
 /// </summary>
 public static class VStringPoolRebuilder
 {
@@ -288,7 +288,7 @@ public static class VStringPoolRebuilder
         long desiredPlainLen = originalEncrypted.Length - MmapCodec.HeaderSize;
         long hashTotal = desiredPlainLen - stringTotal;
         if (hashTotal <= 0)
-            throw new InvalidOperationException($"新增繁體中文字串過大，超出原 vstring.bytes 檔案大小（需要額外 {-hashTotal:N0} bytes）。");
+            throw new InvalidOperationException($"新增简体中文字串過大，超出原 vstring.bytes 檔案大小（需要額外 {-hashTotal:N0} bytes）。");
 
         // 3. Choose max prime capacity (note: unique hashes needed for occupied bucket count; allEntries count for entry bytes!)
         // Exact entry_count is allEntries.Count, while unique hashes bound occupied buckets.

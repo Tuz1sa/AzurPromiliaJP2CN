@@ -263,7 +263,7 @@ public sealed class SerializedFileDoc
 
     /// <summary>
     /// 清空 TMP_FontAsset (sdf_a00 / sdf_b00 / sdf_c00) 中的預烘焙 m_CharacterTable，
-    /// 強制 TextMeshPro 改以動態 SDF 方式由繁體字型即時渲染所有繁體字元。
+    /// 強制 TextMeshPro 改以動態 SDF 方式由简体字型即時渲染所有简体字元。
     /// </summary>
     public static byte[] ClearTmpCharacterTable(byte[] sdfObjData)
     {
@@ -326,7 +326,7 @@ public sealed class SerializedFileDoc
     }
 
     /// <summary>
-    /// 將日服 ast_staticTextKeyConfig 中符合 key 的項目替換為港台服繁體文字。
+    /// 將日服 ast_staticTextKeyConfig 中符合 key 的項目替換為国服简体文字。
     /// </summary>
     public static (byte[] NewData, int TotalCount, int ReplacedCount) PatchStaticTextPairs(
         byte[] jpObjData, Dictionary<string, string> tcPairs)
@@ -361,7 +361,7 @@ public sealed class SerializedFileDoc
     }
 
     /// <summary>
-    /// 補丁 builtInLangString / updatableBuiltInLangString CSV：將 jp 欄位替換為港台服 cht 欄位（缺項時退回使用日服自身 cht 欄）。
+    /// 補丁 builtInLangString / updatableBuiltInLangString CSV：將 jp 欄位替換為国服 chs 欄位（缺項時退回使用日服自身 chs 欄）。
     /// </summary>
     public static (string PatchedCsv, int TotalRows, int ReplacedRows) PatchBuiltInLangCsv(string jpCsv, string tcCsv)
     {
@@ -374,14 +374,14 @@ public sealed class SerializedFileDoc
         if (tcRows.Count > 0)
         {
             int tcKeyCol = tcRows[0].FindIndex(h => h.Trim().Equals("key", StringComparison.OrdinalIgnoreCase));
-            int tcChtCol = tcRows[0].FindIndex(h => h.Trim().Equals("cht", StringComparison.OrdinalIgnoreCase));
-            if (tcKeyCol >= 0 && tcChtCol >= 0)
+            int cnChsCol = tcRows[0].FindIndex(h => h.Trim().Equals("chs", StringComparison.OrdinalIgnoreCase));
+            if (tcKeyCol >= 0 && cnChsCol >= 0)
             {
                 for (int i = 1; i < tcRows.Count; i++)
                 {
                     var r = tcRows[i];
-                    if (r.Count > Math.Max(tcKeyCol, tcChtCol) && !string.IsNullOrEmpty(r[tcKeyCol]))
-                        tcMap[r[tcKeyCol]] = r[tcChtCol];
+                    if (r.Count > Math.Max(tcKeyCol, cnChsCol) && !string.IsNullOrEmpty(r[tcKeyCol]))
+                        tcMap[r[tcKeyCol]] = r[cnChsCol];
                 }
             }
         }
@@ -390,7 +390,7 @@ public sealed class SerializedFileDoc
         if (jpRows.Count == 0) return (jpCsv, 0, 0);
 
         int keyCol = jpRows[0].FindIndex(h => h.Trim().Equals("key", StringComparison.OrdinalIgnoreCase));
-        int chtCol = jpRows[0].FindIndex(h => h.Trim().Equals("cht", StringComparison.OrdinalIgnoreCase));
+        int chsCol = jpRows[0].FindIndex(h => h.Trim().Equals("chs", StringComparison.OrdinalIgnoreCase));
         int jpCol = jpRows[0].FindIndex(h => h.Trim().Equals("jp", StringComparison.OrdinalIgnoreCase));
         if (keyCol < 0 || jpCol < 0)
             throw new InvalidDataException("builtInLangString CSV 欄位結構不符，找不到 key 或 jp 欄。");
@@ -407,8 +407,8 @@ public sealed class SerializedFileDoc
             string? replacement = null;
             if (tcMap.TryGetValue(k, out string? tcVal) && !string.IsNullOrEmpty(tcVal))
                 replacement = tcVal;
-            else if (chtCol >= 0 && r.Count > chtCol && !string.IsNullOrEmpty(r[chtCol]))
-                replacement = r[chtCol];
+            else if (chsCol >= 0 && r.Count > chsCol && !string.IsNullOrEmpty(r[chsCol]))
+                replacement = r[chsCol];
 
             if (replacement != null && replacement != r[jpCol])
             {

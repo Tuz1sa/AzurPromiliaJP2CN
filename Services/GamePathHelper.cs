@@ -36,9 +36,9 @@ public static class GamePathHelper
     public static string LogsDir => Path.Combine(WorkDir, "logs");
 
     /// <summary>
-    /// 支援使用者選取港台服根目錄（AzurPromilia_TC_game）或直接選取資料夾（AzurPromilia_Data）。
+    /// 支援使用者選取国服根目錄（AzurPromilia_Game）或直接選取資料夾（AzurPromilia_Data）。
     /// </summary>
-    public static (string RootDir, string DataDir)? ResolveTcDataDir(string? inputPath)
+    public static (string RootDir, string DataDir)? ResolveCnDataDir(string? inputPath)
     {
         if (string.IsNullOrWhiteSpace(inputPath) || !Directory.Exists(inputPath))
             return null;
@@ -54,10 +54,10 @@ public static class GamePathHelper
         if (IsValidDataDir(direct))
             return (full, direct);
 
-        // Also support selecting launcher parent folder containing AzurPromilia_TC_game
-        string nested = Path.Combine(full, "AzurPromilia_TC_game", "AzurPromilia_Data");
+        // Also support selecting launcher parent folder containing AzurPromilia_Game
+        string nested = Path.Combine(full, "AzurPromilia_Game", "AzurPromilia_Data");
         if (IsValidDataDir(nested))
-            return (Path.Combine(full, "AzurPromilia_TC_game"), nested);
+            return (Path.Combine(full, "AzurPromilia_Game"), nested);
 
         return null;
     }
@@ -224,13 +224,13 @@ public static class GamePathHelper
             : new[]
             {
                 "",
-                "AzurPromilia_TC_game",
-                @"AzurPromilia_TC\AzurPromilia_TC_game",
-                @"YostarGames\AzurPromilia_TC_game",
-                @"Games\AzurPromilia_TC\AzurPromilia_TC_game",
-                @"Game\AzurPromilia_TC\AzurPromilia_TC_game",
-                @"Games\AzurPromilia_TC_game",
-                @"Game\AzurPromilia_TC_game"
+                "AzurPromilia_Game",
+                @"AzurPromilia\AzurPromilia_Game",
+                @"YostarGames\AzurPromilia_Game",
+                @"Games\AzurPromilia\AzurPromilia_Game",
+                @"Game\AzurPromilia\AzurPromilia_Game",
+                @"Games\AzurPromilia_Game",
+                @"Game\AzurPromilia_Game"
             };
 
         var seenCandidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -240,7 +240,7 @@ public static class GamePathHelper
             {
                 string cand = string.IsNullOrEmpty(rel) ? r : Path.Combine(r, rel);
                 if (!seenCandidates.Add(cand)) continue;
-                var resolved = isJp ? ResolveJpDataDir(cand) : ResolveTcDataDir(cand);
+                var resolved = isJp ? ResolveJpDataDir(cand) : ResolveCnDataDir(cand);
                 if (resolved != null) return resolved.Value.RootDir;
             }
         }

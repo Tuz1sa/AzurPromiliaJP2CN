@@ -26,13 +26,13 @@ public partial class MainWindow : Window
         InitializeComponent();
         _patchService = new JpPatchService(_packService);
 
-        Title = $"《藍色星原：旅謠》日服繁體中文化工具 {GamePathHelper.AppVersion}";
+        Title = $"《蓝色星原：旅谣》日服简体中文化工具 {GamePathHelper.AppVersion}";
         TxtAppVersion.Text = GamePathHelper.AppVersion;
-        TxtWorkDir.Text = $"工作資料夾：{GamePathHelper.WorkDir}";
+        TxtWorkDir.Text = $"工作文件夹：{GamePathHelper.WorkDir}";
         LoadSavedConfigAndAutoDetect();
         RefreshLocalPackStatus();
         RefreshJpStatusAsync();
-        AppendLog($"工具 {GamePathHelper.AppVersion} 已啟動，請確認語言包與日服遊戲資料夾狀態。");
+        AppendLog($"工具 {GamePathHelper.AppVersion} 已启动，请确认语言包与日服游戏文件夹状态。");
     }
 
     private void LoadSavedConfigAndAutoDetect()
@@ -51,7 +51,7 @@ public partial class MainWindow : Window
             }
 
             string? tcPath = cfg?.LastTcGamePath;
-            if (string.IsNullOrWhiteSpace(tcPath) || GamePathHelper.ResolveTcDataDir(tcPath) == null)
+            if (string.IsNullOrWhiteSpace(tcPath) || GamePathHelper.ResolveCnDataDir(tcPath) == null)
                 tcPath = GamePathHelper.AutoDetectInstallFolder(isJp: false);
 
             string? jpPath = cfg?.LastJpGamePath;
@@ -90,20 +90,20 @@ public partial class MainWindow : Window
         if (_localPack != null)
         {
             SetBadge(BadgeLocalPack, TxtLocalPackBadge,
-                $"已就緒｜版本 {_localPack.ResourceVersion}", "Success");
+                $"已就绪｜版本 {_localPack.ResourceVersion}", "Success");
             TxtLocalPackDetail.Text =
-                $"目前本機語言包版本：資源版本 {_localPack.ResourceVersion}（內建 {_localPack.BuiltinVersion}）\n" +
-                $"內含 {_localPack.LanguageTableCount} 張語言表（共 {_localPack.TotalRowCount:N0} 筆文字、{_localPack.StaticTextCount:N0} 筆靜態介面文字）與 3 套繁體字型｜提取時間：{_localPack.ExtractedAt:yyyy/MM/dd HH:mm}";
-            BtnExtractTc.Content = "重新提取並覆寫語言包";
+                $"目前本机语言包版本：资源版本 {_localPack.ResourceVersion}（内置 {_localPack.BuiltinVersion}）\n" +
+                $"内含 {_localPack.LanguageTableCount} 张语言表（共 {_localPack.TotalRowCount:N0} 笔文字、{_localPack.StaticTextCount:N0} 笔静态界面文字）与 3 套简体字体｜提取时间：{_localPack.ExtractedAt:yyyy/MM/dd HH:mm}";
+            BtnExtractTc.Content = "重新提取并覆盖语言包";
         }
         else
         {
             SetBadge(BadgeLocalPack, TxtLocalPackBadge,
-                err != null ? "本機語言包異常" : "尚未提取本機語言包",
+                err != null ? "本机语言包异常" : "尚未提取本机语言包",
                 err != null ? "Danger" : "Warning");
             TxtLocalPackDetail.Text = err ??
-                "工作資料夾中尚未找到本機語言包。請於下方選擇港台服遊戲資料夾進行提取，或直接將已提取好的 LanguagePack 資料夾放入本工具工作目錄中。";
-            BtnExtractTc.Content = "提取港台服語言包";
+                "工作文件夹中尚未找到本机语言包。请於下方选择国服游戏文件夹进行提取，或直接将已提取好的 LanguagePack 文件夹放入本工具工作目录中。";
+            BtnExtractTc.Content = "提取国服语言包";
         }
         UpdateButtonStates();
     }
@@ -111,8 +111,8 @@ public partial class MainWindow : Window
     private async void RefreshJpStatusAsync()
     {
         string path = TxtJpPath.Text.Trim();
-        SetBadge(BadgeJpStatus, TxtJpStatusBadge, "偵測中…", "Info");
-        SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "偵測中…", "Info");
+        SetBadge(BadgeJpStatus, TxtJpStatusBadge, "检测中…", "Info");
+        SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "检测中…", "Info");
 
         var (status, noFogStatus) = await Task.Run(() =>
             (_patchService.InspectJpInstallation(path), _noFogService.InspectJpNoFog(path)));
@@ -122,28 +122,28 @@ public partial class MainWindow : Window
         switch (status.State)
         {
             case JpPatchState.NotSelected:
-                SetBadge(BadgeJpStatus, TxtJpStatusBadge, "尚未選擇日服資料夾", "Info");
-                TxtJpDetail.Text = "請選擇日服遊戲資料夾（AZUPRO_JP 或 AzurPromiliaJP_Data）。套用繁中補丁前會自動將日服原版檔案備份至工作資料夾的 Backup 目錄中。";
+                SetBadge(BadgeJpStatus, TxtJpStatusBadge, "尚未选择日服文件夹", "Info");
+                TxtJpDetail.Text = "请选择日服游戏文件夹（AZUPRO_JP 或 AzurPromiliaJP_Data）。应用简中补丁前会自动将日服原版文件备份至工作文件夹的 Backup 目录中。";
                 break;
             case JpPatchState.InvalidFolder:
-                SetBadge(BadgeJpStatus, TxtJpStatusBadge, "資料夾路徑無效", "Danger");
+                SetBadge(BadgeJpStatus, TxtJpStatusBadge, "文件夹路径无效", "Danger");
                 TxtJpDetail.Text = status.Summary;
                 break;
             case JpPatchState.Original:
-                SetBadge(BadgeJpStatus, TxtJpStatusBadge, $"日文原版｜版本 {status.ResourceVersion}", "Info");
+                SetBadge(BadgeJpStatus, TxtJpStatusBadge, $"本工具未应用｜版本 {status.ResourceVersion}", "Info");
                 TxtJpDetail.Text = status.Summary;
                 break;
             case JpPatchState.Patched:
-                SetBadge(BadgeJpStatus, TxtJpStatusBadge, $"已套用繁體中文｜語言包 {status.AppliedPackVersion}", "Success");
+                SetBadge(BadgeJpStatus, TxtJpStatusBadge, $"已应用简体中文｜语言包 {status.AppliedPackVersion}", "Success");
                 TxtJpDetail.Text = status.Summary;
                 break;
             case JpPatchState.PatchedDifferentPack:
-                SetBadge(BadgeJpStatus, TxtJpStatusBadge, $"可更新補丁｜已套用 {status.AppliedPackVersion}", "Warning");
-                TxtJpDetail.Text = status.Summary + "。點選「套用繁體中文補丁」將自動先從備份還原原版後，再重新套用新版語言包。";
+                SetBadge(BadgeJpStatus, TxtJpStatusBadge, $"可更新补丁｜已应用 {status.AppliedPackVersion}", "Warning");
+                TxtJpDetail.Text = status.Summary + "。点选「应用简体中文补丁」将自动先从备份还原原版後，再重新应用新版语言包。";
                 break;
             case JpPatchState.GameUpdatedSinceBackup:
             case JpPatchState.IncompleteOrMixed:
-                SetBadge(BadgeJpStatus, TxtJpStatusBadge, "狀態需要注意", "Warning");
+                SetBadge(BadgeJpStatus, TxtJpStatusBadge, "状态需要注意", "Warning");
                 TxtJpDetail.Text = status.Summary;
                 break;
         }
@@ -151,28 +151,28 @@ public partial class MainWindow : Window
         switch (noFogStatus.State)
         {
             case JpNoFogState.NotSelected:
-                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "尚未選擇日服資料夾", "Info");
+                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "尚未选择日服文件夹", "Info");
                 TxtNoFogDetail.Text = noFogStatus.Summary;
                 break;
             case JpNoFogState.InvalidFolder:
-                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "資料夾路徑無效", "Danger");
+                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "文件夹路径无效", "Danger");
                 TxtNoFogDetail.Text = noFogStatus.Summary;
                 break;
             case JpNoFogState.Original:
-                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "去除虛化：未啟用", "Info");
+                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "去除虚化：未启用", "Info");
                 TxtNoFogDetail.Text = noFogStatus.Summary;
                 break;
             case JpNoFogState.Applied:
-                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, $"去除虛化：已套用（{noFogStatus.PatchedFileCount} 檔）", "Success");
+                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, $"去除虚化：已应用（{noFogStatus.PatchedFileCount} 档）", "Success");
                 TxtNoFogDetail.Text = noFogStatus.Summary;
                 break;
             case JpNoFogState.AppliedWithoutBackup:
-                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "去除虛化：已生效（無本機備份）", "Success");
+                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "去除虚化：已生效（无本机备份）", "Success");
                 TxtNoFogDetail.Text = noFogStatus.Summary;
                 break;
             case JpNoFogState.GameUpdatedSinceBackup:
             case JpNoFogState.IncompleteOrMixed:
-                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "去除虛化：狀態需注意", "Warning");
+                SetBadge(BadgeNoFogStatus, TxtNoFogStatusBadge, "去除虚化：状态需注意", "Warning");
                 TxtNoFogDetail.Text = noFogStatus.Summary;
                 break;
         }
@@ -261,7 +261,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"無法開啟工作資料夾：{ex.Message}", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, $"无法开启工作文件夹：{ex.Message}", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -269,7 +269,7 @@ public partial class MainWindow : Window
     {
         var dlg = new OpenFolderDialog
         {
-            Title = "選擇港台服遊戲資料夾（AzurPromilia_TC_game 或 AzurPromilia_Data）",
+            Title = "选择国服游戏文件夹（AzurPromilia_Game 或 AzurPromilia_Data）",
             InitialDirectory = Directory.Exists(TxtTcPath.Text) ? TxtTcPath.Text : GamePathHelper.WorkDir
         };
         if (dlg.ShowDialog(this) == true)
@@ -283,7 +283,7 @@ public partial class MainWindow : Window
     {
         var dlg = new OpenFolderDialog
         {
-            Title = "選擇日服遊戲資料夾（AZUPRO_JP 或 AzurPromiliaJP_Data）",
+            Title = "选择日服游戏文件夹（AZUPRO_JP 或 AzurPromiliaJP_Data）",
             InitialDirectory = Directory.Exists(TxtJpPath.Text) ? TxtJpPath.Text : GamePathHelper.WorkDir
         };
         if (dlg.ShowDialog(this) == true)
@@ -303,49 +303,49 @@ public partial class MainWindow : Window
     {
         RefreshLocalPackStatus();
         RefreshJpStatusAsync();
-        AppendLog("已重新偵測本機語言包與日服檔案狀態。");
+        AppendLog("已重新检测本机语言包与日服文件状态。");
     }
 
     private async void BtnExtractTc_Click(object sender, RoutedEventArgs e)
     {
         string tcPath = TxtTcPath.Text.Trim();
-        if (GamePathHelper.ResolveTcDataDir(tcPath) == null)
+        if (GamePathHelper.ResolveCnDataDir(tcPath) == null)
         {
             MessageBox.Show(this,
-                "請先選擇有效的港台服遊戲資料夾（例如 AzurPromilia_TC_game 或 AzurPromilia_Data）。",
-                "找不到港台服資料夾", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "请先选择有效的国服游戏文件夹（例如 AzurPromilia_Game 或 AzurPromilia_Data）。",
+                "找不到国服文件夹", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         if (_localPack != null)
         {
             var confirm = MessageBox.Show(this,
-                $"本機工作資料夾中已存在語言包（資源版本 {_localPack.ResourceVersion}）。\n確定要從港台服重新提取並覆寫目前的本機語言包嗎？",
-                "確認覆寫本機語言包", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                $"本机工作文件夹中已存在语言包（资源版本 {_localPack.ResourceVersion}）。\n确定要从国服重新提取并覆盖目前的本机语言包吗？",
+                "确认覆盖本机语言包", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (confirm != MessageBoxResult.Yes) return;
         }
 
         SaveConfig();
-        SetBusy(true, "正在準備提取港台服語言包…");
-        AppendLog($"=== 開始提取港台服語言包：{tcPath} ===");
+        SetBusy(true, "正在准备提取国服语言包…");
+        AppendLog($"=== 开始提取国服语言包：{tcPath} ===");
 
         try
         {
-            var meta = await _packService.ExtractFromTcAsync(tcPath, CreateProgressReporter());
+            var meta = await _packService.ExtractFromCnAsync(tcPath, CreateProgressReporter());
             ProgressBarMain.Value = 100;
             TxtStage.Text = $"提取完成（版本 {meta.ResourceVersion}）";
             RefreshLocalPackStatus();
             RefreshJpStatusAsync();
             SaveOperationLogToFile("extract_tc");
             MessageBox.Show(this,
-                $"港台服語言包提取成功！\n\n資源版本：{meta.ResourceVersion}（內建 {meta.BuiltinVersion}）\n語言表文字：{meta.TotalRowCount:N0} 筆\n靜態介面文字：{meta.StaticTextCount:N0} 筆\n繁體字型：a00 / b00 / c00（共 3 套）\n\n現在您可以套用繁體中文補丁至日服，或將整個工作資料夾打包分享給其他玩家。",
+                $"国服语言包提取成功！\n\n资源版本：{meta.ResourceVersion}（内置 {meta.BuiltinVersion}）\n语言表文字：{meta.TotalRowCount:N0} 笔\n静态界面文字：{meta.StaticTextCount:N0} 笔\n简体字体：a00 / b00 / c00（共 3 套）\n\n现在您可以应用简体中文补丁至日服，或将整个工作文件夹打包分享给其他玩家。",
                 "提取成功", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            AppendLog($"[錯誤] 提取失敗：{ex.Message}");
+            AppendLog($"[错误] 提取失败：{ex.Message}");
             SaveOperationLogToFile("extract_tc_error");
-            MessageBox.Show(this, $"提取港台服語言包時發生錯誤：\n\n{ex.Message}", "提取失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(this, $"提取国服语言包时发生错误：\n\n{ex.Message}", "提取失败", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
@@ -357,46 +357,46 @@ public partial class MainWindow : Window
     {
         if (_localPack == null)
         {
-            MessageBox.Show(this, "尚未找到本機語言包，請先提取港台服語言包。", "無法執行", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, "尚未找到本机语言包，请先提取国服语言包。", "无法运行", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         string jpPath = TxtJpPath.Text.Trim();
         if (GamePathHelper.ResolveJpDataDir(jpPath) == null)
         {
-            MessageBox.Show(this, "請先選擇有效的日服遊戲資料夾（AZUPRO_JP 或 AzurPromiliaJP_Data）。", "找不到日服資料夾", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, "请先选择有效的日服游戏文件夹（AZUPRO_JP 或 AzurPromiliaJP_Data）。", "找不到日服文件夹", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
-        string msg = $"即將把本機繁體語言包（版本 {_localPack.ResourceVersion}）套用至日服遊戲：\n{jpPath}\n\n" +
-                     "• 套用前會自動備份所有即將變動的日服原版檔案至本工具工作資料夾。\n" +
-                     "• 採用等長與原 CRC32 配平技術，不會修改任何遊戲清單檔。\n" +
-                     "• 請確認日服遊戲與啟動器皆已完全關閉。\n\n確定要開始套用嗎？";
+        string msg = $"即将把本机简体语言包（版本 {_localPack.ResourceVersion}）应用至日服游戏：\n{jpPath}\n\n" +
+                     "? 应用前会自动备份所有即将变动的日服原版文件至本工具工作文件夹。\n" +
+                     "? 采用等长与原 CRC32 配平技术，不会修改任何游戏清单档。\n" +
+                     "? 请确认日服游戏与启动器皆已完全关闭。\n\n确定要开始应用吗？";
 
-        if (MessageBox.Show(this, msg, "確認套用繁體中文補丁", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        if (MessageBox.Show(this, msg, "确认应用简体中文补丁", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
 
         SaveConfig();
-        SetBusy(true, "正在執行日服繁體中文化…");
-        AppendLog($"=== 開始套用繁體中文補丁至日服：{jpPath} ===");
+        SetBusy(true, "正在运行日服简体中文化…");
+        AppendLog($"=== 开始应用简体中文补丁至日服：{jpPath} ===");
 
         try
         {
             await _patchService.ApplyPatchAsync(jpPath, checkRunningProcess: true, progress: CreateProgressReporter());
             ProgressBarMain.Value = 100;
-            TxtStage.Text = "日服繁體中文化套用完成！";
+            TxtStage.Text = "日服简体中文化应用完成！";
             RefreshJpStatusAsync();
             SaveOperationLogToFile("apply_jp");
             MessageBox.Show(this,
-                "日服繁體中文化已全部套用並通過完整性與 CRC32 校驗！\n原版檔案已安全備份於工作資料夾的 Backup 目錄中。\n\n提醒：日後遊戲大型更新前，建議先使用本工具「還原為日文原版」。",
-                "套用成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                "日服简体中文化已全部应用并通过完整性与 CRC32 校验！\n原版文件已安全备份於工作文件夹的 Backup 目录中。\n\n提醒：日後游戏大型更新前，建议先使用本工具「还原为日文原版」。",
+                "应用成功", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            AppendLog($"[錯誤] 套用補丁失敗：{ex.Message}");
+            AppendLog($"[错误] 应用补丁失败：{ex.Message}");
             SaveOperationLogToFile("apply_jp_error");
             RefreshJpStatusAsync();
-            MessageBox.Show(this, $"套用繁體中文補丁時發生錯誤：\n\n{ex.Message}", "套用失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(this, $"应用简体中文补丁时发生错误：\n\n{ex.Message}", "应用失败", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
@@ -409,33 +409,33 @@ public partial class MainWindow : Window
         string jpPath = TxtJpPath.Text.Trim();
         if (GamePathHelper.ResolveJpDataDir(jpPath) == null)
         {
-            MessageBox.Show(this, "請先選擇有效的日服遊戲資料夾。", "找不到日服資料夾", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, "请先选择有效的日服游戏文件夹。", "找不到日服文件夹", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         if (MessageBox.Show(this,
-                $"確定要將以下日服遊戲資料夾還原為日文原版嗎？\n{jpPath}\n\n還原前會先校驗備份檔案的 SHA-256 完整性，還原完成後將清除備份目錄。",
-                "確認還原為日文原版", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                $"确定要将以下日服游戏文件夹还原为日文原版吗？\n{jpPath}\n\n还原前会先校验备份文件的 SHA-256 完整性，还原完成後将清除备份目录。",
+                "确认还原为日文原版", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
 
-        SetBusy(true, "正在還原日服原版檔案…");
-        AppendLog($"=== 開始還原日服原版檔案：{jpPath} ===");
+        SetBusy(true, "正在还原日服原版文件…");
+        AppendLog($"=== 开始还原日服原版文件：{jpPath} ===");
 
         try
         {
             await _patchService.RestoreAsync(jpPath, checkRunningProcess: true, progress: CreateProgressReporter());
             ProgressBarMain.Value = 100;
-            TxtStage.Text = "已還原為日文原版！";
+            TxtStage.Text = "已还原为日文原版！";
             RefreshJpStatusAsync();
             SaveOperationLogToFile("restore_jp");
-            MessageBox.Show(this, "日服遊戲檔案已完整還原為日文原版並通過雜湊驗證！", "還原成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(this, "日服游戏文件已完整还原为日文原版并通过哈希验证！", "还原成功", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            AppendLog($"[錯誤] 還原失敗：{ex.Message}");
+            AppendLog($"[错误] 还原失败：{ex.Message}");
             SaveOperationLogToFile("restore_jp_error");
             RefreshJpStatusAsync();
-            MessageBox.Show(this, $"還原日服檔案時發生錯誤：\n\n{ex.Message}", "還原失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(this, $"还原日服文件时发生错误：\n\n{ex.Message}", "还原失败", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
@@ -446,27 +446,27 @@ public partial class MainWindow : Window
     private async void BtnVerifyJp_Click(object sender, RoutedEventArgs e)
     {
         string jpPath = TxtJpPath.Text.Trim();
-        SetBusy(true, "正在檢查檔案與 CRC32 完整性…");
-        AppendLog($"=== 開始檢查日服檔案完整性：{jpPath} ===");
+        SetBusy(true, "正在检查文件与 CRC32 完整性…");
+        AppendLog($"=== 开始检查日服文件完整性：{jpPath} ===");
 
         try
         {
             var errors = await _patchService.VerifyJpIntegrityAsync(jpPath, CreateProgressReporter());
             if (errors.Count == 0)
             {
-                MessageBox.Show(this, "所有已套用補丁的日服檔案皆通過檔案大小、整包 CRC32 與全部分段 CRC32 校驗！",
-                    "完整性檢查通過", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(this, "所有已应用补丁的日服文件皆通过文件大小、整包 CRC32 与全部分段 CRC32 校验！",
+                    "完整性检查通过", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             else
             {
-                MessageBox.Show(this, $"檢查發現 {errors.Count} 項異常：\n\n" + string.Join("\n", errors.Take(10)),
-                    "完整性檢查異常", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, $"检查发现 {errors.Count} 项异常：\n\n" + string.Join("\n", errors.Take(10)),
+                    "完整性检查异常", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
         catch (Exception ex)
         {
-            AppendLog($"[錯誤] 檢查失敗：{ex.Message}");
-            MessageBox.Show(this, $"執行完整性檢查時發生錯誤：\n\n{ex.Message}", "檢查失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+            AppendLog($"[错误] 检查失败：{ex.Message}");
+            MessageBox.Show(this, $"运行完整性检查时发生错误：\n\n{ex.Message}", "检查失败", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
@@ -479,22 +479,22 @@ public partial class MainWindow : Window
         string jpPath = TxtJpPath.Text.Trim();
         if (GamePathHelper.ResolveJpDataDir(jpPath) == null)
         {
-            MessageBox.Show(this, "請先選擇有效的日服遊戲資料夾（AZUPRO_JP 或 AzurPromiliaJP_Data）。", "找不到日服資料夾", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, "请先选择有效的日服游戏文件夹（AZUPRO_JP 或 AzurPromiliaJP_Data）。", "找不到日服文件夹", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
-        string msg = $"即將對以下日服遊戲資料夾套用「去除角色虛化（反虛化）」：\n{jpPath}\n\n" +
-                     "• 動態定位並移除一般鏡頭、戰鬥鏡頭與技能演出鏡頭的近距離虛化效果。\n" +
-                     "• 套用前會自動備份所有修改到的原版檔案至工作資料夾的 Backup_NoFog 目錄。\n" +
-                     "• 採用等長原 CRC32 配平技術，與繁體中文化補丁互不衝突。\n" +
-                     "• 請確認日服遊戲與啟動器皆已完全關閉。\n\n確定要開始套用嗎？";
+        string msg = $"即将对以下日服游戏文件夹应用「去除角色虚化（反虚化）」：\n{jpPath}\n\n" +
+                     "? 动态定位并移除一般镜头、战斗镜头与技能演出镜头的近距离虚化效果。\n" +
+                     "? 应用前会自动备份所有修改到的原版文件至工作文件夹的 Backup_NoFog 目录。\n" +
+                     "? 采用等长原 CRC32 配平技术，与简体中文化补丁互不冲突。\n" +
+                     "? 请确认日服游戏与启动器皆已完全关闭。\n\n确定要开始应用吗？";
 
-        if (MessageBox.Show(this, msg, "確認套用去除虛化", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        if (MessageBox.Show(this, msg, "确认应用去除虚化", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
 
         SaveConfig();
-        SetBusy(true, "正在執行日服去除角色虛化…");
-        AppendLog($"=== 開始套用日服去除角色虛化：{jpPath} ===");
+        SetBusy(true, "正在运行日服去除角色虚化…");
+        AppendLog($"=== 开始应用日服去除角色虚化：{jpPath} ===");
 
         try
         {
@@ -505,37 +505,37 @@ public partial class MainWindow : Window
 
             if (result.AlreadyFullyApplied)
             {
-                TxtStage.Text = "全部鏡頭封包均已處於去除虛化狀態！";
+                TxtStage.Text = "全部镜头封包均已处於去除虚化状态！";
                 string backupNote = result.TotalBackupFileCount > 0
-                    ? $"已保留 {result.TotalBackupFileCount} 個未更動封包的原版備份於 Backup_NoFog。"
-                    : "目前無本機 Backup_NoFog 備份；若日後需恢復原版虛化，請透過日服啟動器執行「修復遊戲檔案」。";
+                    ? $"已保留 {result.TotalBackupFileCount} 个未更动封包的原版备份於 Backup_NoFog。"
+                    : "目前无本机 Backup_NoFog 备份；若日後需恢复原版虚化，请透过日服启动器运行「修复游戏文件」。";
                 MessageBox.Show(this,
-                    $"掃描完成！目前日服遊戲中全部 {result.AlreadyAppliedFileCount} 個鏡頭封包（{result.AlreadyAppliedSegmentCount} 個分段 / {result.AlreadyAppliedObjectCount} 個攝影機元件）均已處於去除虛化狀態，且 100% 通過 CRC32 校驗，無須重複修改！\n\n" +
-                    "（因工具採用原 CRC32 配平技術，遊戲增量更新會直接沿用未變動的鏡頭分段，去虛化效果仍持續生效。）\n\n" +
+                    $"扫描完成！目前日服游戏中全部 {result.AlreadyAppliedFileCount} 个镜头封包（{result.AlreadyAppliedSegmentCount} 个分段 / {result.AlreadyAppliedObjectCount} 个摄影机元件）均已处於去除虚化状态，且 100% 通过 CRC32 校验，无须重复修改！\n\n" +
+                    "（因工具采用原 CRC32 配平技术，游戏增量更新会直接沿用未变动的镜头分段，去虚化效果仍持续生效。）\n\n" +
                     backupNote,
-                    "已是去除虛化狀態", MessageBoxButton.OK, MessageBoxImage.Information);
+                    "已是去除虚化状态", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             else
             {
-                TxtStage.Text = "去除角色虛化套用完成！";
+                TxtStage.Text = "去除角色虚化应用完成！";
                 string alreadyLine = result.AlreadyAppliedSegmentCount > 0
-                    ? $"\n已維持去虛化：{result.AlreadyAppliedFileCount} 個封包（{result.AlreadyAppliedSegmentCount} 個分段）"
+                    ? $"\n已维持去虚化：{result.AlreadyAppliedFileCount} 个封包（{result.AlreadyAppliedSegmentCount} 个分段）"
                     : "";
                 MessageBox.Show(this,
-                    $"日服「去除角色虛化」已全部套用並通過完整性與 CRC32 校驗！\n\n" +
-                    $"本次修改封包：{result.NewlyPatchedFileCount} 個（{result.NewlyPatchedSegmentCount} 個分段 / {result.NewlyPatchedObjectCount} 個攝影機元件）" +
+                    $"日服「去除角色虚化」已全部应用并通过完整性与 CRC32 校验！\n\n" +
+                    $"本次修改封包：{result.NewlyPatchedFileCount} 个（{result.NewlyPatchedSegmentCount} 个分段 / {result.NewlyPatchedObjectCount} 个摄影机元件）" +
                     alreadyLine +
-                    $"\n原版備份保護：{result.TotalBackupFileCount} 個檔案（Backup_NoFog）\n\n" +
-                    "提醒：日後遊戲大型更新前，建議先執行「還原虛化」。",
-                    "套用成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    $"\n原版备份保护：{result.TotalBackupFileCount} 个文件（Backup_NoFog）\n\n" +
+                    "提醒：日後游戏大型更新前，建议先运行「还原虚化」。",
+                    "应用成功", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
         catch (Exception ex)
         {
-            AppendLog($"[錯誤] 套用去除虛化失敗：{ex.Message}");
+            AppendLog($"[错误] 应用去除虚化失败：{ex.Message}");
             SaveOperationLogToFile("apply_nofog_error");
             RefreshJpStatusAsync();
-            MessageBox.Show(this, $"套用去除虛化時發生錯誤：\n\n{ex.Message}", "套用失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(this, $"应用去除虚化时发生错误：\n\n{ex.Message}", "应用失败", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
@@ -548,33 +548,33 @@ public partial class MainWindow : Window
         string jpPath = TxtJpPath.Text.Trim();
         if (GamePathHelper.ResolveJpDataDir(jpPath) == null)
         {
-            MessageBox.Show(this, "請先選擇有效的日服遊戲資料夾。", "找不到日服資料夾", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, "请先选择有效的日服游戏文件夹。", "找不到日服文件夹", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         if (MessageBox.Show(this,
-                $"確定要還原以下日服遊戲資料夾的原版虛化效果嗎？\n{jpPath}\n\n還原前會先校驗 Backup_NoFog 備份檔的 SHA-256 完整性，還原完成後將清除 Backup_NoFog 目錄（不會影響繁體中文化補丁）。",
-                "確認還原虛化", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                $"确定要还原以下日服游戏文件夹的原版虚化效果吗？\n{jpPath}\n\n还原前会先校验 Backup_NoFog 备份档的 SHA-256 完整性，还原完成後将清除 Backup_NoFog 目录（不会影响简体中文化补丁）。",
+                "确认还原虚化", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
 
-        SetBusy(true, "正在還原日服原版虛化效果…");
-        AppendLog($"=== 開始還原日服原版虛化效果：{jpPath} ===");
+        SetBusy(true, "正在还原日服原版虚化效果…");
+        AppendLog($"=== 开始还原日服原版虚化效果：{jpPath} ===");
 
         try
         {
             await _noFogService.RestoreNoFogAsync(jpPath, checkRunningProcess: true, progress: CreateProgressReporter());
             ProgressBarMain.Value = 100;
-            TxtStage.Text = "已還原為日服原版虛化效果！";
+            TxtStage.Text = "已还原为日服原版虚化效果！";
             RefreshJpStatusAsync();
             SaveOperationLogToFile("restore_nofog");
-            MessageBox.Show(this, "日服鏡頭檔案已完整還原為原版並通過雜湊驗證！", "還原成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(this, "日服镜头文件已完整还原为原版并通过哈希验证！", "还原成功", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            AppendLog($"[錯誤] 還原虛化失敗：{ex.Message}");
+            AppendLog($"[错误] 还原虚化失败：{ex.Message}");
             SaveOperationLogToFile("restore_nofog_error");
             RefreshJpStatusAsync();
-            MessageBox.Show(this, $"還原虛化時發生錯誤：\n\n{ex.Message}", "還原失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(this, $"还原虚化时发生错误：\n\n{ex.Message}", "还原失败", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
