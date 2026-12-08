@@ -2,6 +2,8 @@
 
 这个本地版本基于 [AzurPromiliaJP2TC v1.2](https://github.com/idiotbaka/AzurPromiliaJP2TC/tree/v1.2-TC3332297)。它读取已安装国服的官方简体文本、静态界面文案、启动文本和字体，支持国服的 00 资源清单命名。
 
+简体中文版由 [Tuz1sa](https://github.com/Tuz1sa) 发起和维护，GPT 协助开发。原项目作者为 [idiotbaka](https://github.com/idiotbaka)。
+
 ## 使用
 
 1. 退出日服游戏和启动器。如果之前应用过繁体中文补丁，请先用原繁中工具还原日文原版。
